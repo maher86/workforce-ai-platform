@@ -80,12 +80,12 @@ export default function ReportProgressCircle() {
     const label = failed
         ? 'تعذّر إرسال أو معالجة تقرير'
         : done
-          ? 'اكتمل تفريغ التقرير الأخير وترجمته'
+          ? 'اكتملت معالجة التقرير الأخير'
           : withdrawn
             ? 'حُذف التقرير'
             : transferring
               ? `جارٍ رفع التقرير ${upload.progress}%`
-              : 'جارٍ تفريغ الصوت والترجمة';
+              : 'جارٍ معالجة التقرير';
     const color = failed
         ? '#dc2626'
         : done
@@ -121,7 +121,7 @@ export default function ReportProgressCircle() {
                             <button
                                 type="button"
                                 disabled={notifications}
-                                aria-label="السماح بإشعار اكتمال معالجة الصوت"
+                                aria-label="السماح بإشعار اكتمال معالجة التقرير"
                                 className={`rounded-full p-2 ${notifications ? 'text-emerald-600' : 'text-slate-600'}`}
                                 onClick={() => {
                                     void enableReportNotifications()

@@ -90,8 +90,8 @@ class ProcessReport implements ShouldQueue
             });
         } catch (Throwable $exception) {
             // Queue exception payloads must never contain employee evidence/API responses.
-            $safeReason = in_array($exception->getMessage(), ['video_preparation_timeout', 'video_preparation_failed'], true) ? $exception->getMessage() : 'provider_or_validation_failed';
-            throw new RuntimeException('report_stage_failed:'.$safeReason);
+            $safeReason = in_array($exception->getMessage(), ['video_preparation_timeout', 'video_preparation_failed'], true) ? 'report_stage_failed:'.$exception->getMessage() : 'report_stage_failed';
+            throw new RuntimeException($safeReason);
         } finally {
             $lock->release();
         }

@@ -35,7 +35,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::table('reports')->where('analysis_mode', 'video')->exists()) {
+        if (DB::table('reports')->where('analysis_mode', 'video')->exists() || DB::table('report_media')->where('kind', 'video')->exists()) {
             throw new RuntimeException('Video reports exist; preserve evidence and plan migration before rollback.');
         }
         Schema::dropIfExists('report_video_assets');
