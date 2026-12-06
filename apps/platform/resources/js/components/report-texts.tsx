@@ -1,9 +1,15 @@
 import { LoaderCircle } from 'lucide-react';
 import { useUiLocale } from '@/hooks/use-ui-locale';
+import type { VideoItem } from '@/lib/video';
 
 export type TextOutput = {
     stage: string;
-    payload: { text?: string; english?: string };
+    payload: {
+        text?: string;
+        english?: string;
+        items?: VideoItem[];
+        uncertainties?: string[];
+    };
 };
 export default function ReportTexts({
     source,

@@ -10,6 +10,7 @@ import {
     RotateCcw,
     WifiOff,
     X,
+    Film,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -28,24 +29,33 @@ import { uploadPending } from '@/lib/report-upload';
 
 const phaseLabel = (report: ReportProgress) =>
     report.status === 'ready'
-        ? 'اكتمل التفريغ والترجمة'
+        ? 'اكتملت معالجة التقرير'
         : report.status === 'failed'
           ? 'تعذّرت المعالجة'
           : report.status === 'withdrawn'
             ? 'حُذف التقرير'
-            : report.phase === 'translating'
-              ? 'جارٍ التحويل إلى الإنجليزية'
-              : report.phase === 'transcribing'
-                ? 'جارٍ تفريغ الصوت'
-                : report.phase === 'finalizing'
-                  ? 'جارٍ استكمال المعالجة'
-                  : 'بانتظار المعالجة';
+            : report.phase === 'preparing_video'
+              ? 'جارٍ تجهيز الفيديو'
+              : report.phase === 'analyzing_video'
+                ? 'جارٍ تحليل الفيديو واقتراح القطع'
+                : report.phase === 'translating'
+                  ? 'جارٍ التحويل إلى الإنجليزية'
+                  : report.phase === 'transcribing'
+                    ? 'جارٍ تفريغ الصوت'
+                    : report.phase === 'finalizing'
+                      ? 'جارٍ استكمال المعالجة'
+                      : 'بانتظار المعالجة';
 function PhaseIcon({ report }: { report: ReportProgress }) {
     if (report.status === 'ready') return <Check />;
     if (report.status === 'failed' || report.status === 'withdrawn')
         return <X />;
     if (report.phase === 'translating')
         return <Languages className="animate-pulse" />;
+    if (
+        report.phase === 'preparing_video' ||
+        report.phase === 'analyzing_video'
+    )
+        return <Film className="animate-pulse" />;
     return <AudioLines className="animate-pulse" />;
 }
 export default function ReportProgressCircle() {
@@ -326,6 +336,9 @@ export default function ReportProgressCircle() {
                     ) : (
                         <CloudUpload size={28} />
                     )
+                ) : pendingReport?.phase === 'preparing_video' ||
+                  pendingReport?.phase === 'analyzing_video' ? (
+                    <Film size={27} />
                 ) : pendingReport?.phase === 'translating' ? (
                     <Languages size={27} />
                 ) : (

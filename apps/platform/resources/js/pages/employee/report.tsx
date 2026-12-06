@@ -14,12 +14,15 @@ import {
     TriangleAlert,
 } from 'lucide-react';
 import VoicePlayback from '@/components/voice-playback';
+import VideoEvidencePlayer from '@/components/video-evidence-player';
+import type { VideoAsset } from '@/lib/video';
 import ReportComposer from '@/components/report-composer';
 import ReportTexts from '@/components/report-texts';
 import type { TextOutput } from '@/components/report-texts';
 export default function EmployeeReport({
     report,
     media,
+    videoAssets,
     editableUntil,
     serverNow,
     textOutputs,
@@ -35,6 +38,7 @@ export default function EmployeeReport({
     serverNow: string;
     textOutputs: TextOutput[];
     media: { id: number; kind: string }[];
+    videoAssets: VideoAsset[];
 }) {
     const [editing, setEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -100,7 +104,9 @@ export default function EmployeeReport({
             return;
         const timer = window.setInterval(() => {
             if (document.visibilityState === 'visible')
-                router.reload({ only: ['report', 'textOutputs'] });
+                router.reload({
+                    only: ['report', 'textOutputs', 'videoAssets'],
+                });
         }, 8000);
         return () => window.clearInterval(timer);
     }, [report.status, editing]);
@@ -238,6 +244,16 @@ export default function EmployeeReport({
                     المحاولة.
                 </p>
             )}
+            {media
+                .filter((item) => item.kind === 'video')
+                .map((item) => (
+                    <VideoEvidencePlayer
+                        key={item.id}
+                        base={`/employee/reports/${report.id}`}
+                        mediaId={item.id}
+                        assets={videoAssets}
+                    />
+                ))}
             <ReportTexts
                 source={report.source_text}
                 outputs={textOutputs}

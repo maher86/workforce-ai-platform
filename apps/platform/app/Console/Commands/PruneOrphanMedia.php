@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Modules\Identity\Membership;
 use App\Modules\Reporting\ReportMedia;
+use App\Modules\Reporting\ReportVideoAsset;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -28,7 +29,7 @@ class PruneOrphanMedia extends Command
                 }
             }
             $tenantId = (int) explode('/', $path)[0];
-            if (! str_starts_with($path, '.incoming/') && ReportMedia::query()->where('tenant_id', $tenantId)->where('path', $path)->exists()) {
+            if (! str_starts_with($path, '.incoming/') && (ReportMedia::query()->where('tenant_id', $tenantId)->where('path', $path)->exists() || ReportVideoAsset::query()->where('tenant_id', $tenantId)->where('path', $path)->exists())) {
                 continue;
             }
             $count++;

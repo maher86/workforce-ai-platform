@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     }
     @Override public void onCreate(Bundle state) {
         registerPlugin(WorkforceVoicePlugin.class);
+        registerPlugin(WorkforceVideoPlugin.class);
         registerPlugin(WorkforceDevicePlugin.class);
         registerPlugin(WorkforceIdentityPlugin.class);
         super.onCreate(state);

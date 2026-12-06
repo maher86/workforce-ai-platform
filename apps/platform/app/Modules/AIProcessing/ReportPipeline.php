@@ -5,6 +5,7 @@ namespace App\Modules\AIProcessing;
 use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportMedia;
 use App\Modules\Reporting\ReportOutput;
+use App\Modules\Reporting\ReportVideoAsset;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -16,7 +17,11 @@ class ReportPipeline
     {
         $sources = $report->source_text !== null ? ['text' => $report->source_text] : [];
         foreach (ReportOutput::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->where('stage', 'like', 'transcript:%')->get() as $output) {
-            $sources[str_replace('transcript:', 'audio:', $output->stage)] = (string) $output->payload['text'];
+            $text = (string) $output->payload['text'];
+            if ($text !== '') {
+                $reference = str_starts_with($output->stage, 'transcript:video:') ? str_replace('transcript:video:', 'video_audio:', $output->stage) : str_replace('transcript:', 'audio:', $output->stage);
+                $sources[$reference] = $text;
+            }
         }
 
         return $sources;
@@ -27,6 +32,15 @@ class ReportPipeline
     {
         $done = ReportOutput::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->pluck('stage')->all();
         $media = ReportMedia::query()->whereNull('retired_at')->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->orderBy('id')->get();
+        foreach ($media->where('kind', 'video') as $item) {
+            if (! in_array('video_prepare:'.$item->id, $done, true)) {
+                return ['key' => 'video_prepare:'.$item->id, 'kind' => 'video_prepare', 'context' => ['media_id' => $item->id]];
+            }
+            $speech = ReportVideoAsset::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->where('media_id', $item->id)->where('kind', 'audio')->first();
+            if ($speech && ! in_array('transcript:video:'.$item->id, $done, true)) {
+                return ['key' => 'transcript:video:'.$item->id, 'kind' => 'video_transcript', 'context' => ['path' => Storage::disk('reports')->path($speech->path), 'domain' => 'automotive']];
+            }
+        }
         foreach ($media->where('kind', 'audio') as $item) {
             if (! in_array('transcript:'.$item->id, $done, true)) {
                 return ['key' => 'transcript:'.$item->id, 'kind' => 'transcript', 'context' => ['path' => Storage::disk('reports')->path($item->path)]];
@@ -35,6 +49,18 @@ class ReportPipeline
         $sources = $this->sources($report);
         if (! in_array('translation', $done, true)) {
             return ['key' => 'translation', 'kind' => 'translation', 'context' => ['domain' => $report->reporting_domain, 'data' => ['sources' => $sources]]];
+        }
+        if ($report->analysis_mode === 'video') {
+            if (! in_array('video_items', $done, true)) {
+                $frames = ReportVideoAsset::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->whereIn('media_id', $media->where('kind', 'video')->pluck('id'))->where('kind', 'like', 'frame-%')->orderBy('offset_seconds')->get();
+
+                return ['key' => 'video_items', 'kind' => 'video_items', 'context' => [
+                    'frames' => $frames->map(fn (ReportVideoAsset $frame) => ['id' => 'frame:'.$frame->id, 'offset_seconds' => $frame->offset_seconds, 'path' => Storage::disk('reports')->path($frame->path)])->all(),
+                    'data' => ['domain' => 'automotive_4x4_repair', 'sources' => $sources, 'frames' => $frames->map(fn (ReportVideoAsset $frame) => ['id' => 'frame:'.$frame->id, 'offset_seconds' => $frame->offset_seconds])->all()],
+                ]];
+            }
+
+            return null;
         }
         if ($report->analysis_mode === 'text') {
             return null;
@@ -57,9 +83,18 @@ class ReportPipeline
     /** @param array<string, mixed> $payload */
     public function validate(Report $report, string $kind, array $payload): void
     {
+        if ($kind === 'video_prepare') {
+            return;
+        }
+        if ($kind === 'video_items') {
+            VideoSuggestions::validate($report, $payload, $this);
+
+            return;
+        }
         $rules = match ($kind) {
             'transcript' => ['text' => 'required|string|max:20000', 'language' => 'required|string|max:30'],
-            'translation' => ['english' => 'required|string|max:30000', 'uncertainties' => 'present|array|max:30', 'uncertainties.*' => 'string|max:2000'],
+            'video_transcript' => ['text' => 'present|string|max:20000', 'language' => 'required|string|max:30'],
+            'translation' => ['english' => ($report->analysis_mode === 'video' ? 'present' : 'required').'|string|max:30000', 'uncertainties' => 'present|array|max:30', 'uncertainties.*' => 'string|max:2000'],
             'image' => ['observations' => 'present|array|max:30', 'observations.*' => 'string|max:2000', 'uncertainties' => 'present|array|max:30', 'uncertainties.*' => 'string|max:2000'],
             default => ['summary' => 'required|string|max:10000', 'claims' => 'present|array|max:50', 'claims.*.description' => 'required|string|max:2000', 'claims.*.evidence_ids' => 'required|array|min:1|max:5', 'claims.*.evidence_ids.*' => 'required|string', 'claims.*.quantity' => 'present|nullable|string|max:200', 'claims.*.quantity_quote' => 'present|nullable|string|max:2000', 'claims.*.completion' => 'required|in:unknown,employee_reported_complete', 'claims.*.completion_quote' => 'present|nullable|string|max:2000', 'uncertainties' => 'present|array|max:30', 'uncertainties.*' => 'string|max:2000'],
         };

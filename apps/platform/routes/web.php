@@ -35,6 +35,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('tenants/{tenant}/reports/{report}', [ManagerReportController::class, 'show'])->whereNumber(['tenant', 'report']);
     Route::delete('tenants/{tenant}/reports/{report}', [ManagerReportController::class, 'destroy'])->whereNumber(['tenant', 'report'])->middleware('throttle:10,1');
     Route::get('tenants/{tenant}/reports/{report}/media/{media}', [ManagerReportController::class, 'media'])->whereNumber(['tenant', 'report', 'media']);
+    Route::get('tenants/{tenant}/reports/{report}/media/{media}/assets/{asset}', [ManagerReportController::class, 'videoAsset'])->whereNumber(['tenant', 'report', 'media', 'asset']);
     Route::post('tenants/{tenant}/reports/{report}/review', [ManagerReportController::class, 'review'])->whereNumber(['tenant', 'report'])->middleware('throttle:30,1');
     Route::post('tenants/{tenant}/reports/{report}/retry', [ManagerReportController::class, 'retry'])->whereNumber(['tenant', 'report'])->middleware('throttle:10,1');
     Route::post('tenants/{tenant}/work', [ManagerReportController::class, 'work'])->whereNumber('tenant')->middleware('throttle:30,1');
@@ -69,5 +70,6 @@ Route::post('employee/reports/{report}/amend', [EmployeeReportController::class,
 Route::delete('employee/reports/{report}', [EmployeeReportController::class, 'destroy'])->whereNumber('report')->middleware(['auth', 'throttle:20,1']);
 Route::get('employee/reports/{report}', [EmployeeReportController::class, 'show'])->whereNumber('report')->middleware('auth');
 Route::get('employee/reports/{report}/media/{media}', [EmployeeReportController::class, 'media'])->whereNumber(['report', 'media'])->middleware('auth');
+Route::get('employee/reports/{report}/media/{media}/assets/{asset}', [EmployeeReportController::class, 'videoAsset'])->whereNumber(['report', 'media', 'asset'])->middleware('auth');
 
 require __DIR__.'/settings.php';

@@ -26,10 +26,12 @@ class SubmitReport
         $member = $this->access->member($actor, $tenantId);
         $text = trim($text ?? '');
         $this->valid(Str::isUuid($submissionKey) && mb_strlen($text) <= 10000 && ($text !== '' || count($inputs) > 0), 'أضف صوتًا أو صورة أو نصًا.');
-        $this->valid(count($inputs) <= 4 && count(array_filter($inputs, fn (MediaInput $input) => $input->kind === 'audio')) <= 1 && count(array_filter($inputs, fn (MediaInput $input) => $input->kind === 'image')) <= 3, 'يمكن إرسال تسجيل واحد وثلاث صور.');
+        $videos = count(array_filter($inputs, fn (MediaInput $input) => $input->kind === 'video'));
+        $audioCount = count(array_filter($inputs, fn (MediaInput $input) => $input->kind === 'audio'));
+        $this->valid(count($inputs) <= 4 && $audioCount + $videos <= 1 && count(array_filter($inputs, fn (MediaInput $input) => $input->kind === 'image')) <= 3, 'يمكن إرسال صوت واحد أو فيديو واحد، وثلاث صور اختيارية.');
         $hasAudio = count(array_filter($inputs, fn (MediaInput $input) => $input->kind === 'audio')) > 0;
         $hasImages = count(array_filter($inputs, fn (MediaInput $input) => $input->kind === 'image')) > 0;
-        $this->valid(! $hasImages || $hasAudio, 'أضف تسجيلًا صوتيًا مع الصور. الصور مرفقات اختيارية ولا تُرسل وحدها.');
+        $this->valid(! $hasImages || $hasAudio || $videos === 1, 'أضف تسجيلًا صوتيًا أو فيديو مع الصور. الصور مرفقات اختيارية ولا تُرسل وحدها.');
         $sourceHashes = array_map(fn (MediaInput $input) => [$input->kind, hash_file('sha256', $input->sourcePath)], $inputs);
         $identity = [$text, $sourceHashes, $projectId, $taskId];
         $hash = hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR));
@@ -48,7 +50,7 @@ class SubmitReport
                 $paths[] = $prepared[array_key_last($prepared)]->path;
             }
 
-            return DB::transaction(function () use ($actor, $tenantId, $submissionKey, $text, $hash, $projectId, $taskId, $prepared, &$paths) {
+            return DB::transaction(function () use ($actor, $tenantId, $submissionKey, $text, $hash, $projectId, $taskId, $prepared, $videos, &$paths) {
                 $tenant = Tenant::query()->lockForUpdate()->findOrFail($tenantId);
                 $member = $this->access->member($actor, $tenantId);
                 $existing = Report::withTrashed()->where('tenant_id', $tenantId)->where('membership_id', $member->id)->where('submission_key', $submissionKey)->first();
@@ -61,13 +63,13 @@ class SubmitReport
                 }
                 $this->valid(Report::withTrashed()->where('tenant_id', $tenantId)->where('created_at', '>=', now(ReportActivity::ZONE)->startOfDay()->utc())->count() < $tenant->daily_report_limit, 'وصلت المؤسسة إلى حد التقارير اليومي.');
                 $bytes = array_sum(array_map(fn (PreparedMedia $media) => $media->bytes, $prepared));
-                $this->valid(ReportMedia::query()->where('tenant_id', $tenantId)->sum('bytes') + $bytes <= $tenant->storage_limit_mb * 1024 * 1024, 'وصلت المؤسسة إلى حد التخزين.');
+                $this->valid(ReportStorage::bytes($tenantId) + $bytes <= $tenant->storage_limit_mb * 1024 * 1024, 'وصلت المؤسسة إلى حد التخزين.');
                 $projectId = $this->validateWork($tenantId, $projectId, $taskId);
                 $report = Report::query()->create([
                     'tenant_id' => $tenantId, 'membership_id' => $member->id, 'submission_key' => $submissionKey,
                     'content_hash' => $hash, 'source_text' => $text ?: null, 'project_id' => $projectId, 'task_id' => $taskId,
-                    'analysis_mode' => config('workforce.report_analysis'),
-                    'reporting_domain' => $tenant->reporting_domain,
+                    'analysis_mode' => $videos === 1 ? 'video' : config('workforce.report_analysis'),
+                    'reporting_domain' => $videos === 1 ? 'automotive' : $tenant->reporting_domain,
                 ]);
                 foreach ($prepared as $media) {
                     $path = $tenantId.'/'.$report->id.'/'.basename($media->path);
@@ -80,7 +82,7 @@ class SubmitReport
                     ]);
                 }
                 Audit::record($tenantId, $actor->id, 'report.submitted', 'report', $report->id);
-                event(new ReportSubmitted($tenantId, $report->id));
+                event(new ReportSubmitted($tenantId, $report->id, $report->source_version ?? 1, $report->analysis_mode));
 
                 return $report;
             });

@@ -9,6 +9,8 @@ export type ReportProgress = {
         | 'transcribing'
         | 'translating'
         | 'finalizing'
+        | 'preparing_video'
+        | 'analyzing_video'
         | 'ready'
         | 'failed'
         | 'withdrawn';

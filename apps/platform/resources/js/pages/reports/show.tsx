@@ -5,6 +5,8 @@ import ManagerLanguageSwitch from '@/components/manager-language-switch';
 import ReportTexts from '@/components/report-texts';
 import type { TextOutput } from '@/components/report-texts';
 import VoicePlayback from '@/components/voice-playback';
+import VideoReportReview from '@/components/video-report-review';
+import type { VideoAsset } from '@/lib/video';
 import ReportSourceHistory from '@/components/report-source-history';
 import type { SourcePages } from '@/components/report-source-history';
 import ServiceFactsForm from '@/components/service-facts-form';
@@ -29,6 +31,7 @@ type Props = {
     employeeProfileUrl: string | null;
     outputs: TextOutput[];
     media: { id: number; kind: string }[];
+    videoAssets: VideoAsset[];
     sourceChanges: SourcePages;
     currentServiceFact: ServiceFact | null;
     serviceFacts: FactHistory;
@@ -49,6 +52,7 @@ export default function ShowReport({
     employeeProfileUrl,
     outputs,
     media,
+    videoAssets,
     sourceChanges,
     currentServiceFact,
     serviceFacts,
@@ -63,7 +67,7 @@ export default function ShowReport({
         if (!pending) return;
         const timer = window.setInterval(() => {
             if (document.visibilityState === 'visible')
-                router.reload({ only: ['report', 'outputs'] });
+                router.reload({ only: ['report', 'outputs', 'videoAssets'] });
         }, 5000);
         return () => window.clearInterval(timer);
     }, [pending]);
@@ -155,6 +159,22 @@ export default function ShowReport({
                     )}
                 </div>
             )}
+            {media
+                .filter((item) => item.kind === 'video')
+                .map((item) => (
+                    <VideoReportReview
+                        key={item.id}
+                        base={base}
+                        mediaId={item.id}
+                        assets={videoAssets}
+                        payload={
+                            outputs.find(
+                                (output) => output.stage === 'video_items',
+                            )?.payload
+                        }
+                        pending={pending}
+                    />
+                ))}
             <ReportTexts
                 source={report.source_text}
                 outputs={outputs}

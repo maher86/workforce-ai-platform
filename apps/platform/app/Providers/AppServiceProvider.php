@@ -45,7 +45,10 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         Event::listen(ReportSubmitted::class, function (ReportSubmitted $event): void {
             try {
-                ProcessReport::dispatch($event->tenantId, $event->reportId, $event->sourceVersion);
+                $job = ProcessReport::dispatch($event->tenantId, $event->reportId, $event->sourceVersion);
+                if ($event->analysisMode === 'video') {
+                    $job->onQueue(ProcessReport::VIDEO_QUEUE);
+                }
             } catch (Throwable) {
                 // The scheduler recovers persisted submitted reports if Redis is unavailable.
                 Log::warning('report_dispatch_pending', ['tenant_id' => $event->tenantId, 'report_id' => $event->reportId]);

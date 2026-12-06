@@ -4,6 +4,7 @@ namespace App\Modules\AIProcessing;
 
 use App\Modules\Audit\Audit;
 use App\Modules\Identity\Membership;
+use App\Modules\Media\PrepareReportVideo;
 use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportLocks;
 use App\Modules\Reporting\ReportOutput;
@@ -18,6 +19,8 @@ class ProcessReport implements ShouldQueue
     use Queueable;
 
     public const TEXT_QUEUE = 'report-text';
+
+    public const VIDEO_QUEUE = 'report-video';
 
     public int $tries = 3;
 
@@ -64,9 +67,13 @@ class ProcessReport implements ShouldQueue
                 return;
             }
             $started = hrtime(true);
-            $result = $stage['kind'] === 'structured' && $pipeline->sources($report) === []
+            $result = $stage['kind'] === 'video_prepare'
+                ? app(PrepareReportVideo::class)->execute($report, (int) $stage['context']['media_id'])
+                : ($report->analysis_mode === 'video' && $stage['kind'] === 'translation' && $pipeline->sources($report) === []
+                    ? new StageResult(['english' => '', 'uncertainties' => ['No intelligible employee speech or text is available.']], 'no-video-speech-v1', [], 'policy')
+                    : ($stage['kind'] === 'structured' && $pipeline->sources($report) === []
                 ? new StageResult(['summary' => 'Image-only submission. Supporting observations require human review; no quantities or completion are established.', 'claims' => [], 'uncertainties' => ['No employee text or speech provides work quantities or completion claims.']], 'image-only-policy-v1', [], 'policy')
-                : $ai->run($stage['kind'], $stage['context']);
+                : $ai->run($stage['kind'], $stage['context'])));
             $pipeline->validate($report, $stage['kind'], $result->payload);
             $duration = (int) ((hrtime(true) - $started) / 1000000);
             DB::transaction(function () use ($report, $stage, $result, $duration) {
@@ -76,19 +83,23 @@ class ProcessReport implements ShouldQueue
                 }
                 ReportOutput::query()->firstOrCreate(['report_id' => $report->id, 'stage' => $stage['key']], [
                     'tenant_id' => $this->tenantId, 'provider' => $result->provider ?? (string) config('workforce.ai_provider'),
-                    'model' => $result->model, 'prompt_version' => $stage['kind'] === 'translation' ? ($report->reporting_domain === 'automotive' ? 'workforce-automotive-v1' : 'workforce-v2') : 'workforce-v1', 'schema_version' => $stage['kind'] === 'structured' ? '2' : '1',
+                    'model' => $result->model, 'prompt_version' => str_starts_with($stage['kind'], 'video') ? 'workforce-automotive-video-v1' : ($stage['kind'] === 'translation' ? ($report->reporting_domain === 'automotive' ? 'workforce-automotive-v1' : 'workforce-v2') : 'workforce-v1'), 'schema_version' => $stage['kind'] === 'structured' ? '2' : '1',
                     'payload' => $result->payload, 'usage' => [...$result->usage, 'stage_duration_ms' => $duration],
                 ]);
                 $current->touch();
             });
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
             // Queue exception payloads must never contain employee evidence/API responses.
-            throw new RuntimeException('report_stage_failed');
+            $safeReason = in_array($exception->getMessage(), ['video_preparation_timeout', 'video_preparation_failed'], true) ? $exception->getMessage() : 'provider_or_validation_failed';
+            throw new RuntimeException('report_stage_failed:'.$safeReason);
         } finally {
             $lock->release();
         }
         // One API stage per bounded job; persisted stages survive retries/restarts.
         $continuation = self::dispatch($this->tenantId, $this->reportId, $this->sourceVersion);
+        if ($report->analysis_mode === 'video') {
+            $continuation->onQueue(self::VIDEO_QUEUE);
+        }
         if ($report->analysis_mode === 'text' && in_array($stage['kind'], ['transcript', 'translation'], true)) {
             $continuation->onQueue(self::TEXT_QUEUE);
         }

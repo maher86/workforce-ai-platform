@@ -40,7 +40,7 @@ class ChangeEmployeeReport
         $paths = [];
         try {
             foreach ($inputs as $input) {
-                $this->valid(! $delete && in_array($input->kind, ['audio', 'image'], true), 'نوع المرفق غير صالح.');
+                $this->valid(! $delete && in_array($input->kind, ['audio', 'image', 'video'], true), 'نوع المرفق غير صالح.');
                 $prepared[] = $this->prepare->prepare($input);
                 $paths[] = $prepared[array_key_last($prepared)]->path;
             }
@@ -62,22 +62,24 @@ class ChangeEmployeeReport
                     $active = ReportMedia::query()->where('tenant_id', $tenantId)->where('report_id', $reportId)->whereNull('retired_at')->get();
                     $retained = $active->whereIn('id', $keep);
                     $this->valid($retained->count() === count($keep), 'مرفق غير متاح ضمن هذا التقرير.');
-                    $audioChanged = count(array_filter($prepared, fn (PreparedMedia $media) => $media->kind === 'audio')) > 0;
+                    $audioChanged = count(array_filter($prepared, fn (PreparedMedia $media) => in_array($media->kind, ['audio', 'video'], true))) > 0;
                     if ($audioChanged) {
-                        $retained = $retained->where('kind', '!=', 'audio');
+                        $retained = $retained->whereNotIn('kind', ['audio', 'video']);
                     }
                     if (! $delete) {
                         $audioCount = $retained->where('kind', 'audio')->count() + count(array_filter($prepared, fn (PreparedMedia $media) => $media->kind === 'audio'));
+                        $videoCount = $retained->where('kind', 'video')->count() + count(array_filter($prepared, fn (PreparedMedia $media) => $media->kind === 'video'));
                         $imageCount = $retained->where('kind', 'image')->count() + count(array_filter($prepared, fn (PreparedMedia $media) => $media->kind === 'image'));
-                        $this->valid($audioCount <= 1 && $imageCount <= 3 && ($imageCount === 0 || $audioCount === 1) && ($audioCount + $imageCount > 0 || $report->source_text !== null), 'يلزم تسجيل واحد مع الصور، وبحد أقصى ثلاث صور.');
+                        $this->valid($audioCount + $videoCount <= 1 && $imageCount <= 3 && ($imageCount === 0 || $audioCount + $videoCount === 1) && ($audioCount + $videoCount + $imageCount > 0 || $report->source_text !== null), 'يلزم صوت واحد أو فيديو واحد مع الصور، وبحد أقصى ثلاث صور.');
                         $this->valid($prepared !== [] || $retained->count() !== $active->count(), 'لم يتغير محتوى التقرير.');
                         $bytes = array_sum(array_map(fn (PreparedMedia $media) => $media->bytes, $prepared));
-                        $this->valid(ReportMedia::query()->where('tenant_id', $tenantId)->sum('bytes') + $bytes <= $tenant->storage_limit_mb * 1024 * 1024, 'وصلت المؤسسة إلى حد التخزين.');
+                        $this->valid(ReportStorage::bytes($tenantId) + $bytes <= $tenant->storage_limit_mb * 1024 * 1024, 'وصلت المؤسسة إلى حد التخزين.');
                     }
                     ReportSourceChange::query()->create([
                         'tenant_id' => $tenantId, 'report_id' => $reportId, 'actor_id' => $actor->id, 'source_version' => $version,
                         'change_key' => $key, 'request_hash' => $hash, 'kind' => $delete ? 'delete' : 'edit',
                         'source_text' => $report->source_text, 'review_status' => $report->review_status,
+                        'analysis_mode' => $report->analysis_mode, 'reporting_domain' => $report->reporting_domain,
                         'media_ids' => $active->pluck('id')->all(), 'outputs' => ReportOutput::query()->where('tenant_id', $tenantId)->where('report_id', $reportId)->get()->toArray(),
                     ]);
                     if ($delete) {
@@ -94,10 +96,15 @@ class ChangeEmployeeReport
                         $paths[] = $path;
                         ReportMedia::query()->create(['tenant_id' => $tenantId, 'report_id' => $reportId, 'path' => $path, 'kind' => $media->kind, 'mime' => $media->mime, 'bytes' => $media->bytes, 'duration' => $media->duration, 'sha256' => $media->sha256]);
                     }
-                    $invalid = ['structured'];
+                    $invalid = ['structured', 'video_items'];
                     foreach ($retired as $media) {
-                        $invalid[] = ($media->kind === 'audio' ? 'transcript:' : 'image:').$media->id;
-                        if ($media->kind === 'audio') {
+                        $invalid[] = match ($media->kind) {
+                            'audio' => 'transcript:', 'video' => 'transcript:video:', default => 'image:'
+                        }.$media->id;
+                        if ($media->kind === 'video') {
+                            $invalid[] = 'video_prepare:'.$media->id;
+                        }
+                        if (in_array($media->kind, ['audio', 'video'], true)) {
                             $audioChanged = true;
                         }
                     }
@@ -105,9 +112,10 @@ class ChangeEmployeeReport
                         $invalid[] = 'translation';
                     }
                     ReportOutput::query()->where('tenant_id', $tenantId)->where('report_id', $reportId)->whereIn('stage', $invalid)->delete();
-                    $report->update(['source_version' => $version + 1, 'version' => $report->version + 1, 'status' => 'submitted', 'review_status' => 'pending', 'failure_code' => null, 'processing_started_at' => null]);
+                    $hasVideo = $retained->where('kind', 'video')->isNotEmpty() || count(array_filter($prepared, fn (PreparedMedia $media) => $media->kind === 'video')) > 0;
+                    $report->update(['analysis_mode' => $hasVideo ? 'video' : ($report->analysis_mode === 'video' ? 'text' : $report->analysis_mode), 'reporting_domain' => $hasVideo ? 'automotive' : $report->reporting_domain, 'source_version' => $version + 1, 'version' => $report->version + 1, 'status' => 'submitted', 'review_status' => 'pending', 'failure_code' => null, 'processing_started_at' => null]);
                     Audit::record($tenantId, $actor->id, 'report.employee_edited', 'report', $reportId);
-                    event(new ReportSubmitted($tenantId, $reportId, $report->source_version));
+                    event(new ReportSubmitted($tenantId, $reportId, $report->source_version, $report->analysis_mode));
 
                     return $report;
                 });

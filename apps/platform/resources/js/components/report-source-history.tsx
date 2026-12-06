@@ -1,6 +1,8 @@
 import { useUiLocale } from '@/hooks/use-ui-locale';
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
+import VideoEvidencePlayer from '@/components/video-evidence-player';
+import type { VideoAsset } from '@/lib/video';
 type Change = {
     id: number;
     source_version: number;
@@ -24,6 +26,7 @@ function Snapshot({ change, base }: { change: Change; base: string }) {
             status: string;
         }[];
         media_ids: number[];
+        videoAssets?: VideoAsset[];
         outputs: { stage: string; provider: string; payload: unknown }[];
     } | null>(null);
     const [error, setError] = useState('');
@@ -87,6 +90,20 @@ function Snapshot({ change, base }: { change: Change; base: string }) {
             )}
             {snapshot && (
                 <div className="mt-4 space-y-4">
+                    {[
+                        ...new Set(
+                            snapshot.videoAssets?.map(
+                                (asset) => asset.media_id,
+                            ) ?? [],
+                        ),
+                    ].map((id) => (
+                        <VideoEvidencePlayer
+                            key={id}
+                            base={base}
+                            mediaId={id}
+                            assets={snapshot.videoAssets}
+                        />
+                    ))}
                     <p className="whitespace-pre-wrap">
                         {snapshot.source_text}
                     </p>

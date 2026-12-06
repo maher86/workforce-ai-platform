@@ -15,7 +15,9 @@ use App\Modules\Reporting\ReportRevision;
 use App\Modules\Reporting\ReportServiceFact;
 use App\Modules\Reporting\ReportSourceChange;
 use App\Modules\Reporting\ReportSubmitted;
+use App\Modules\Reporting\ReportVideoAsset;
 use App\Modules\Reporting\ReviewReport;
+use App\Modules\Reporting\VideoEvidence;
 use App\Modules\WorkManagement\WorkItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,7 +83,8 @@ class ManagerReportController extends Controller
             'employeePhone' => $member->phone,
             'employeePhotoUrl' => $member->profile_photo_path ? '/tenants/'.$tenant.'/employees/'.$member->id.'/photo?v='.substr(hash('sha256', $member->profile_photo_path), 0, 16) : null,
             'media' => ReportMedia::query()->whereNull('retired_at')->where('tenant_id', $tenant)->where('report_id', $report)->get(['id', 'kind', 'mime', 'bytes', 'duration']),
-            'outputs' => ReportOutput::query()->where('tenant_id', $tenant)->where('report_id', $report)->where(fn ($query) => $query->where('stage', 'translation')->orWhere('stage', 'like', 'transcript:%'))->orderBy('id')->get(['stage', 'payload']),
+            'outputs' => ReportOutput::query()->where('tenant_id', $tenant)->where('report_id', $report)->where(fn ($query) => $query->whereIn('stage', ['translation', 'video_items'])->orWhere('stage', 'like', 'transcript:%'))->orderBy('id')->get(['stage', 'payload']),
+            'videoAssets' => VideoEvidence::assets($tenant, $report),
             'employeeProfileUrl' => $member->role === 'employee' ? '/tenants/'.$tenant.'/employees/'.$member->id.'/reports' : null,
             'revisions' => ReportRevision::query()->where('source_version', $item->source_version)->where('tenant_id', $tenant)->where('report_id', $report)->latest('version')->get(),
             'currentServiceFact' => ReportServiceFact::query()->where('tenant_id', $tenant)->where('report_id', $report)->latest('version')->first(),
@@ -99,7 +102,7 @@ class ManagerReportController extends Controller
 
         $snapshot = ReportSourceChange::query()->where('tenant_id', $tenant)->where('report_id', $report)->findOrFail($change);
 
-        return response()->json([...$snapshot->toArray(), 'reviews' => ReportRevision::query()->where('tenant_id', $tenant)->where('report_id', $report)->where('source_version', $snapshot->getAttribute('source_version'))->latest('version')->get()]);
+        return response()->json([...$snapshot->toArray(), 'videoAssets' => VideoEvidence::assets($tenant, $report, $snapshot->getAttribute('media_ids')), 'reviews' => ReportRevision::query()->where('tenant_id', $tenant)->where('report_id', $report)->where('source_version', $snapshot->getAttribute('source_version'))->latest('version')->get()]);
     }
 
     public function destroy(Request $request, int $tenant, int $report, PurgeReport $purge): RedirectResponse
@@ -127,6 +130,16 @@ class ManagerReportController extends Controller
         return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
     }
 
+    public function videoAsset(Request $request, int $tenant, int $report, int $media, int $asset): BinaryFileResponse
+    {
+        $this->access->manageTeam($request->user(), $tenant);
+        Report::withTrashed()->where('tenant_id', $tenant)->findOrFail($report);
+        ReportMedia::query()->where('tenant_id', $tenant)->where('report_id', $report)->where('kind', 'video')->findOrFail($media);
+        $item = ReportVideoAsset::query()->where('tenant_id', $tenant)->where('report_id', $report)->where('media_id', $media)->where('kind', '!=', 'audio')->findOrFail($asset);
+
+        return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function review(Request $request, int $tenant, int $report, ReviewReport $review): RedirectResponse
     {
         $data = $request->validate(['version' => 'required|integer|min:1', 'english_report' => 'required|string|max:30000', 'reason' => 'required|string|max:2000', 'status' => 'required|in:approved,changes_requested']);
@@ -143,7 +156,7 @@ class ManagerReportController extends Controller
             abort_unless($item->status === 'failed', 409);
             $item->update(['status' => 'submitted', 'review_status' => 'pending', 'failure_code' => null, 'processing_started_at' => null]);
             Audit::record($tenant, $request->user()->id, 'report.retry', 'report', $report);
-            event(new ReportSubmitted($tenant, $report, $item->source_version));
+            event(new ReportSubmitted($tenant, $report, $item->source_version, $item->analysis_mode));
         });
 
         return back();

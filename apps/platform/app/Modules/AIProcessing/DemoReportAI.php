@@ -8,6 +8,8 @@ class DemoReportAI implements ReportAI
     {
         $payload = match ($stage) {
             'transcript' => ['text' => '[Demo: audio not transcribed.]', 'language' => 'und'],
+            'video_transcript' => ['text' => '', 'language' => 'und'],
+            'video_items' => ['items' => [], 'uncertainties' => ['Demonstration provider; video frames and parts were not analyzed.']],
             'translation' => ['english' => '[Demo: translation unavailable. Review the original sources.]', 'uncertainties' => ['Demonstration provider; no translation was performed.']],
             'image' => ['observations' => [], 'uncertainties' => ['Demonstration provider; image not analyzed.']],
             default => ['summary' => 'Demonstration report. Review the original employee submission; AI has not analyzed it.', 'claims' => [], 'uncertainties' => ['Demo mode. No quantities or completion are verified.']],

@@ -12,6 +12,9 @@ class PrepareMedia
 {
     public function prepare(MediaInput $input, int $maxDimension = 2560): PreparedMedia
     {
+        if ($input->kind === 'video') {
+            return app(AcceptVideo::class)->prepare($input);
+        }
         $disk = Storage::disk('reports');
         $target = '.incoming/'.Str::uuid().($input->kind === 'image' ? '.jpg' : '.m4a');
         $disk->makeDirectory('.incoming');

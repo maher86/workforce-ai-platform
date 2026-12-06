@@ -11,10 +11,14 @@ import {
     WifiOff,
     Settings2,
     X,
+    Film,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import VoicePlayback from '@/components/voice-playback';
+import EmployeeVideoCapture from '@/components/employee-video-capture';
+import VideoEvidencePlayer from '@/components/video-evidence-player';
+import { validateVideoFile } from '@/lib/video';
 import MicrophoneAccessHelp from '@/components/microphone-access-help';
 import {
     reportUpload,
@@ -67,6 +71,9 @@ export default function ReportComposer({
     const started = useRef(false);
     const [retained, setRetained] = useState(edit?.media ?? []);
     const [audio, setAudio] = useState<File | null>(null);
+    const [video, setVideo] = useState<File | null>(null);
+    const [videoUrl, setVideoUrl] = useState('');
+    const [videoBusy, setVideoBusy] = useState(false);
     const [images, setImages] = useState<File[]>([]);
     const [recording, setRecording] = useState(false);
     const [openingMic, setOpeningMic] = useState(false);
@@ -75,6 +82,7 @@ export default function ReportComposer({
     const [seconds, setSeconds] = useState(0);
     const editingBusy = Boolean(edit) && uploadPending(upload);
     const sending =
+        videoBusy ||
         readingAudio ||
         uploadPending(upload) ||
         upload.status === 'error' ||
@@ -101,8 +109,20 @@ export default function ReportComposer({
     const camera = useRef<HTMLInputElement>(null);
     const gallery = useRef<HTMLInputElement>(null);
     const audioInput = useRef<HTMLInputElement>(null);
+    const videoInput = useRef<HTMLInputElement>(null);
     const nativeAudioInput = useRef<HTMLInputElement>(null);
+    const previousScope = useRef(employeeUploadScope);
     const microphoneRequest = useRef<AbortController | null>(null);
+    useEffect(() => {
+        if (previousScope.current === employeeUploadScope) return;
+        previousScope.current = employeeUploadScope;
+        selectionVersion.current++;
+        setAudio(null);
+        setVideo(null);
+        setImages([]);
+        setRetained([]);
+        key.current = crypto.randomUUID();
+    }, [employeeUploadScope]);
 
     useEffect(() => {
         if (
@@ -128,6 +148,13 @@ export default function ReportComposer({
             if (url) URL.revokeObjectURL(url);
         };
     }, [audio]);
+    useEffect(() => {
+        const url = video ? URL.createObjectURL(video) : '';
+        setVideoUrl(url);
+        return () => {
+            if (url) URL.revokeObjectURL(url);
+        };
+    }, [video]);
     useEffect(() => {
         const update = () => setOnline(navigator.onLine);
         window.addEventListener('online', update);
@@ -172,11 +199,12 @@ export default function ReportComposer({
     }, [employeeUploadScope]);
     useEffect(() => {
         const warn = (event: BeforeUnloadEvent) => {
-            if (audio || images.length || recording) event.preventDefault();
+            if (audio || video || images.length || recording || videoBusy)
+                event.preventDefault();
         };
         window.addEventListener('beforeunload', warn);
         return () => window.removeEventListener('beforeunload', warn);
-    }, [audio, images.length, recording]);
+    }, [audio, video, images.length, recording, videoBusy]);
 
     const captureOnPhone = () => {
         microphoneRequest.current?.abort();
@@ -200,6 +228,10 @@ export default function ReportComposer({
             if (!mounted.current || version !== selectionVersion.current)
                 return;
             setAudio(stable);
+            setVideo(null);
+            setRetained((items) =>
+                items.filter((item) => item.kind !== 'video'),
+            );
             setSeconds(0);
             setError('');
             closeOptions();
@@ -371,14 +403,38 @@ export default function ReportComposer({
         setImages(next);
     };
 
+    const receiveVideo = (file: File | undefined) => {
+        if (!file) return;
+        try {
+            validateVideoFile(file);
+            selectionVersion.current++;
+            setReadingAudio(false);
+            setVideo(file);
+            setAudio(null);
+            setRetained((items) =>
+                items.filter((item) => item.kind === 'image'),
+            );
+            setError('');
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : 'تعذّر قراءة الفيديو. [VIDEO-FILE]',
+            );
+        }
+    };
+
     const send = () => {
         if (sending || recording || openingMic || !online) return;
         if (
             (images.length || retained.some((item) => item.kind === 'image')) &&
             !audio &&
-            !retained.some((item) => item.kind === 'audio')
+            !video &&
+            !retained.some(
+                (item) => item.kind === 'audio' || item.kind === 'video',
+            )
         ) {
-            setError('أضف تسجيلًا صوتيًا مع الصور. الصورة وحدها لا تُرسل.');
+            setError('أضف تسجيلًا صوتيًا أو فيديو مع الصور. الصورة وحدها لا تُرسل.');
             return;
         }
         setError('');
@@ -389,6 +445,7 @@ export default function ReportComposer({
             retained.forEach((item) => body.append('keep[]', String(item.id)));
         } else body.set('submission_key', key.current);
         if (audio) body.set('audio', audio);
+        if (video) body.set('video', video);
         images.forEach((file) => body.append('images[]', file));
         if (
             !employeeUploadScope ||
@@ -406,6 +463,7 @@ export default function ReportComposer({
         started.current = true;
         // The uploader owns the files now. Stay home and allow preparing the next recording.
         setAudio(null);
+        setVideo(null);
         setImages([]);
         setSeconds(0);
         key.current = crypto.randomUUID();
@@ -443,9 +501,16 @@ export default function ReportComposer({
                     />
                 </section>
             )}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-3">
                 <button
-                    disabled={openingMic || editingBusy || readingAudio}
+                    disabled={
+                        openingMic ||
+                        editingBusy ||
+                        readingAudio ||
+                        videoBusy ||
+                        Boolean(video) ||
+                        retained.some((item) => item.kind === 'video')
+                    }
                     aria-label={recording ? 'إيقاف التسجيل' : 'تسجيل صوت'}
                     onClick={() => {
                         void record();
@@ -466,14 +531,39 @@ export default function ReportComposer({
                     )}
                 </button>
                 <button
-                    disabled={recording || openingMic || editingBusy}
+                    disabled={
+                        recording || openingMic || editingBusy || videoBusy
+                    }
                     aria-label="التقاط صورة"
                     onClick={() => camera.current?.click()}
                     className="workforce-action workforce-camera"
                 >
                     <Camera size={56} />
                 </button>
+                <EmployeeVideoCapture
+                    key={employeeUploadScope ?? 'none'}
+                    disabled={
+                        recording ||
+                        openingMic ||
+                        editingBusy ||
+                        readingAudio ||
+                        videoBusy
+                    }
+                    onVideo={receiveVideo}
+                    onBusy={setVideoBusy}
+                    onError={setError}
+                />
             </div>
+            <input
+                ref={videoInput}
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,video/3gpp,.mov,.mp4,.webm"
+                className="hidden"
+                onChange={(event) => {
+                    receiveVideo(event.currentTarget.files?.[0]);
+                    event.currentTarget.value = '';
+                }}
+            />
             <input
                 ref={camera}
                 type="file"
@@ -524,7 +614,20 @@ export default function ReportComposer({
             />
             <div className="flex justify-center gap-4">
                 <button
-                    disabled={recording || openingMic || editingBusy}
+                    type="button"
+                    aria-label="رفع فيديو"
+                    disabled={
+                        recording || openingMic || editingBusy || videoBusy
+                    }
+                    className="workforce-icon"
+                    onClick={() => videoInput.current?.click()}
+                >
+                    <Film />
+                </button>
+                <button
+                    disabled={
+                        recording || openingMic || editingBusy || videoBusy
+                    }
                     aria-label="اختيار صور من المعرض"
                     className="workforce-icon"
                     onClick={() => gallery.current?.click()}
@@ -532,7 +635,14 @@ export default function ReportComposer({
                     <ImagePlus />
                 </button>
                 <button
-                    disabled={recording || openingMic || editingBusy}
+                    disabled={
+                        recording ||
+                        openingMic ||
+                        editingBusy ||
+                        videoBusy ||
+                        Boolean(video) ||
+                        retained.some((item) => item.kind === 'video')
+                    }
                     aria-label="رفع تسجيل صوتي"
                     className="workforce-icon"
                     onClick={() => audioInput.current?.click()}
@@ -622,6 +732,48 @@ export default function ReportComposer({
                         ))}
                 </div>
             )}
+            {videoUrl && (
+                <div className="space-y-2">
+                    <VideoEvidencePlayer localSrc={videoUrl} compact />
+                    <div className="flex justify-center gap-3">
+                        <button
+                            type="button"
+                            aria-label="حذف الفيديو قبل الإرسال"
+                            disabled={videoBusy || editingBusy}
+                            className="workforce-icon"
+                            onClick={() => setVideo(null)}
+                        >
+                            <Trash2 />
+                        </button>
+                    </div>
+                </div>
+            )}
+            {!videoUrl &&
+                retained
+                    .filter((item) => item.kind === 'video')
+                    .map((item) => (
+                        <div key={item.id} className="space-y-2">
+                            <VideoEvidencePlayer
+                                localSrc={`/employee/reports/${edit?.id}/media/${item.id}`}
+                                compact
+                            />
+                            <button
+                                type="button"
+                                aria-label="إزالة الفيديو من التقرير"
+                                className="workforce-icon"
+                                onClick={() =>
+                                    setRetained((items) =>
+                                        items.filter(
+                                            (retained) =>
+                                                retained.id !== item.id,
+                                        ),
+                                    )
+                                }
+                            >
+                                <Trash2 />
+                            </button>
+                        </div>
+                    ))}
             {audioUrl && (
                 <div
                     aria-label="معاينة التسجيل قبل الإرسال"
@@ -696,7 +848,12 @@ export default function ReportComposer({
                     openingMic ||
                     recording ||
                     !online ||
-                    (!audio && !retained.some((item) => item.kind === 'audio'))
+                    (!audio &&
+                        !video &&
+                        !retained.some(
+                            (item) =>
+                                item.kind === 'audio' || item.kind === 'video',
+                        ))
                 }
                 onClick={() => {
                     send();
@@ -709,12 +866,15 @@ export default function ReportComposer({
             </button>
             {images.length > 0 &&
                 !audio &&
-                !retained.some((item) => item.kind === 'audio') && (
+                !video &&
+                !retained.some(
+                    (item) => item.kind === 'audio' || item.kind === 'video',
+                ) && (
                     <p
                         role="alert"
                         className="rounded-xl bg-amber-100 p-3 text-amber-950"
                     >
-                        🎤 أضف تسجيلًا صوتيًا لإرسال هذه الصور.
+                        أضف تسجيلًا صوتيًا أو فيديو لإرسال هذه الصور.
                     </p>
                 )}
         </section>

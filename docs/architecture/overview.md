@@ -2,6 +2,8 @@
 
 Status: approved direction; implementation progresses through the task backlog.
 
+Owner-authorized2026-12-06: private short video is an alternative to audio, with bounded asynchronous playback/frame/speech preparation and unverified evidence-linked automotive/4x4 item suggestions. Silent video is supported; quantities/actions require cited employee statements, not frame counts. Dedicated video queue, retained derivative quotas/history and scoped private playback are described in ADR0017. This does not add inventory movements or revive vehicle entities.
+
 Owner-approved 2026-11-22: manager report participation adds tenant-scoped full-period submission ranking, a current eligible-employee zero-report badge, and local line/donut/column views. Daily/weekly/monthly reuse existing period filters; one-day charts have a separate hourly Dubai series. These are reporting counts, not attendance/productivity/completion. See ADR0016 for tie handling, current-roster eligibility, historical inactive reports, grouped pie shares and verification limits.
 
 Owner request 2026-11-21: the public landing compares proposed Basic/Medium/Enterprise plans and platform-managed versus future company-funded OpenAI usage. This is presentation only, without approved retail tariffs, checkout, usage ledger or tenant credential integration. Current server-provider routing is unchanged. See docs/product/pricing-and-ai-funding.md before implementing monetary limits or billing.

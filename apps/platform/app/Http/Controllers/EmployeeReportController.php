@@ -12,7 +12,9 @@ use App\Modules\Reporting\ReportAccess;
 use App\Modules\Reporting\ReportActivity;
 use App\Modules\Reporting\ReportMedia;
 use App\Modules\Reporting\ReportOutput;
+use App\Modules\Reporting\ReportVideoAsset;
 use App\Modules\Reporting\SubmitReport;
+use App\Modules\Reporting\VideoEvidence;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,10 +51,11 @@ class EmployeeReportController extends Controller
         $data = $request->validate(['ids' => 'required|array|min:1|max:20', 'ids.*' => 'required|integer|min:1|distinct']);
         $reports = Report::withTrashed()->where('tenant_id', $member->tenant_id)->where('membership_id', $member->id)
             ->whereIn('id', $data['ids'])->select(['id', 'status', 'source_version', 'deleted_at'])
-            ->selectSub(ReportMedia::query()->selectRaw('1')->whereColumn('report_id', 'reports.id')->whereColumn('tenant_id', 'reports.tenant_id')->whereNull('retired_at')->where('kind', 'audio')->limit(1), 'has_audio')->get();
+            ->selectSub(ReportMedia::query()->selectRaw('1')->whereColumn('report_id', 'reports.id')->whereColumn('tenant_id', 'reports.tenant_id')->whereNull('retired_at')->whereIn('kind', ['audio', 'video'])->limit(1), 'has_audio')
+            ->selectSub(ReportMedia::query()->selectRaw('1')->whereColumn('report_id', 'reports.id')->whereColumn('tenant_id', 'reports.tenant_id')->whereNull('retired_at')->where('kind', 'video')->limit(1), 'has_video')->get();
         abort_unless($reports->count() === count($data['ids']), 404);
         $stages = ReportOutput::query()->where('tenant_id', $member->tenant_id)->whereIn('report_id', $reports->pluck('id'))
-            ->where(fn ($query) => $query->where('stage', 'translation')->orWhere('stage', 'like', 'transcript:%'))
+            ->where(fn ($query) => $query->where('stage', 'translation')->orWhere('stage', 'like', 'transcript:%')->orWhere('stage', 'like', 'video_prepare:%'))
             ->get(['report_id', 'stage'])->groupBy('report_id');
 
         return response()->json(['reports' => $reports->map(function (Report $report) use ($stages) {
@@ -61,6 +64,7 @@ class EmployeeReportController extends Controller
             $phase = match ($status) {
                 'ready', 'failed', 'withdrawn' => $status,
                 'submitted' => 'queued',
+                'processing' => $report->getAttribute('has_video') ? ($outputs->contains(fn ($stage) => str_starts_with($stage, 'video_prepare:')) ? 'analyzing_video' : 'preparing_video') : ($outputs->contains('translation') ? 'finalizing' : (! $report->getAttribute('has_audio') || $outputs->contains(fn ($stage) => str_starts_with($stage, 'transcript:')) ? 'translating' : 'transcribing')),
                 default => $outputs->contains('translation') ? 'finalizing' : (! $report->getAttribute('has_audio') || $outputs->contains(fn ($stage) => str_starts_with($stage, 'transcript:')) ? 'translating' : 'transcribing'),
             };
 
@@ -74,12 +78,17 @@ class EmployeeReportController extends Controller
         $data = $request->validate([
             'submission_key' => ['required', 'uuid'], 'text' => ['nullable', 'string', 'max:10000'],
             'audio' => ['nullable', 'file', 'max:12288'], 'images' => ['nullable', 'array', 'max:3'],
+            'video' => ['nullable', 'file', 'max:51200'],
             'images.*' => ['file', 'max:12288'], 'project_id' => ['nullable', 'integer'], 'task_id' => ['nullable', 'integer'],
         ]);
         $inputs = [];
         $audio = $request->file('audio');
         if ($audio instanceof UploadedFile) {
             $inputs[] = new MediaInput($audio->getPathname(), 'audio');
+        }
+        $video = $request->file('video');
+        if ($video instanceof UploadedFile) {
+            $inputs[] = new MediaInput($video->getPathname(), 'video');
         }
         foreach ($request->file('images', []) as $image) {
             $inputs[] = new MediaInput($image->getPathname(), 'image');
@@ -116,6 +125,7 @@ class EmployeeReportController extends Controller
             'report' => $item->only(['id', 'status', 'created_at', 'source_version', 'source_text']),
             'textOutputs' => fn () => ReportOutput::query()->where('tenant_id', $member->tenant_id)->where('report_id', $report)->where(fn ($query) => $query->where('stage', 'translation')->orWhere('stage', 'like', 'transcript:%'))->orderBy('id')->get(['stage', 'payload']),
             'media' => fn () => ReportMedia::query()->whereNull('retired_at')->where('tenant_id', $member->tenant_id)->where('report_id', $report)->get(['id', 'kind', 'mime']),
+            'videoAssets' => fn () => VideoEvidence::assets($member->tenant_id, $report),
             'editableUntil' => $item->created_at->copy()->addHour()->toIso8601String(),
             'serverNow' => now()->toIso8601String(),
             'aiMode' => config('workforce.ai_provider'),
@@ -157,6 +167,7 @@ class EmployeeReportController extends Controller
             'source_version' => 'required|integer|min:1', 'change_key' => 'required|uuid',
             'keep' => 'sometimes|array|max:4', 'keep.*' => 'required|integer|distinct',
             'audio' => 'nullable|file|max:12288', 'images' => 'nullable|array|max:3', 'images.*' => 'file|max:12288',
+            'video' => 'nullable|file|max:51200',
         ]);
         $inputs = [];
         $audio = $request->file('audio');
@@ -165,6 +176,10 @@ class EmployeeReportController extends Controller
         }
         foreach ($request->file('images', []) as $image) {
             $inputs[] = new MediaInput($image->getPathname(), 'image');
+        }
+        $video = $request->file('video');
+        if ($video instanceof UploadedFile) {
+            $inputs[] = new MediaInput($video->getPathname(), 'video');
         }
         $item = $changes->execute($request->user(), $member->tenant_id, $report, (int) $data['source_version'], $data['change_key'], array_values(array_map('intval', $data['keep'] ?? [])), $inputs);
 
@@ -185,6 +200,16 @@ class EmployeeReportController extends Controller
         $member = $this->membership($request);
         $access->view($request->user(), $member->tenant_id, $report);
         $item = ReportMedia::query()->whereNull('retired_at')->where('tenant_id', $member->tenant_id)->where('report_id', $report)->findOrFail($media);
+
+        return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function videoAsset(Request $request, int $report, int $media, int $asset, ReportAccess $access): BinaryFileResponse
+    {
+        $member = $this->membership($request);
+        $access->view($request->user(), $member->tenant_id, $report);
+        ReportMedia::query()->where('tenant_id', $member->tenant_id)->where('report_id', $report)->where('kind', 'video')->whereNull('retired_at')->findOrFail($media);
+        $item = ReportVideoAsset::query()->where('tenant_id', $member->tenant_id)->where('report_id', $report)->where('media_id', $media)->where('kind', '!=', 'audio')->findOrFail($asset);
 
         return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
     }
