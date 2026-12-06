@@ -108,4 +108,3 @@ await test('file limits and time formatting reject empty or oversized inputs wit
     assert.equal(videoTime(59.9), '00:59');
     assert.equal(videoTime(Infinity), '00:00');
 });
-
