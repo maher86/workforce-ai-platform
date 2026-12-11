@@ -5,14 +5,24 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import EmployeeLayout from '@/layouts/employee-layout';
+import { initializeDeviceTransport } from '@/lib/android-identity';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+initializeDeviceTransport();
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            case name.startsWith('employee/'):
+                return EmployeeLayout;
             case name === 'welcome':
+            case name.startsWith('workforce/'):
+            case name.startsWith('platform/'):
+            case name.startsWith('reports/'):
+            case name.startsWith('insights/'):
+            case name.startsWith('manager/'):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
