@@ -38,9 +38,9 @@ class PrepareReportVideo
             $hasAudio = count(array_filter($metadata['streams'] ?? [], fn ($stream) => ($stream['codec_type'] ?? '') === 'audio')) > 0;
             $playback = $folder.'/playback.mp4';
             $paths[] = $playback;
-            $this->run(['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-threads', '1', '-i', $source,
-                '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1', '-t', '60', '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1', '-r', '24',
-                '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '27', '-threads', '1', '-c:a', 'aac', '-ac', '1', '-ar', '24000', '-b:a', '64k', '-movflags', '+faststart', '-y', $disk->path($playback)], $start);
+            $this->run(['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-threads', '1', '-filter_threads', '1', '-i', $source,
+                '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1', '-t', '60', '-vf', "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1", '-r', '24',
+                '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '27', '-maxrate', '2500k', '-bufsize', '5000k', '-threads', '1', '-c:a', 'aac', '-ac', '1', '-ar', '24000', '-b:a', '64k', '-movflags', '+faststart', '-y', $disk->path($playback)], $start);
             $assets[] = ['kind' => 'playback', 'path' => $playback, 'mime' => 'video/mp4', 'offset_seconds' => 0];
             if ($hasAudio) {
                 $audio = $folder.'/speech.m4a';
@@ -57,7 +57,7 @@ class PrepareReportVideo
                 $frame = $folder.'/frame-'.$i.'.jpg';
                 $paths[] = $frame;
                 $split[] = '[v'.$i.']';
-                $filters[] = '[v'.$i.']trim=start='.$offset.',setpts=PTS-STARTPTS,scale=768:768:force_original_aspect_ratio=decrease[f'.$i.']';
+                $filters[] = '[v'.$i.']trim=start='.$offset.",setpts=PTS-STARTPTS,scale=w='min(768,iw)':h='min(768,ih)':force_original_aspect_ratio=decrease[f".$i.']';
                 $frameOutputs = [...$frameOutputs, '-map', '[f'.$i.']', '-frames:v', '1', '-q:v', '4', '-threads', '1', $disk->path($frame)];
                 $assets[] = ['kind' => 'frame-'.$i, 'path' => $frame, 'mime' => 'image/jpeg', 'offset_seconds' => $offset];
             }

@@ -85,6 +85,11 @@ services:
   video-worker:
     <<: *app
     restart: unless-stopped
+    # Applies to PHP and its FFmpeg children. A queue alone does not isolate resources.
+    cpus: ${WORKFORCE_VIDEO_CPUS:-1.0}
+    mem_limit: ${WORKFORCE_VIDEO_MEMORY:-768m}
+    memswap_limit: ${WORKFORCE_VIDEO_MEMORY:-768m}
+    pids_limit: 128
     command: ["php", "artisan", "queue:work", "redis", "--queue=report-video", "--sleep=1", "--tries=3", "--timeout=90", "--memory=384"]
     depends_on:
       app:

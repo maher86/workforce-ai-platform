@@ -11,6 +11,7 @@ use App\Modules\AIProcessing\StageResult;
 use App\Modules\Identity\EmployeeActivation;
 use App\Modules\Identity\ManageWorkforce;
 use App\Modules\Identity\Tenant;
+use App\Modules\Media\AcceptVideo;
 use App\Modules\Media\MediaInput;
 use App\Modules\Media\PrepareMedia;
 use App\Modules\Media\PrepareReportVideo;
@@ -133,6 +134,15 @@ class VideoReportingTest extends TestCase
         $this->assertNull($payload['items'][0]['quantity']);
         $this->actingAs($owner)->get('/tenants/'.$tenant->id.'/reports/'.$report->id)->assertOk()->assertInertia(fn (Assert $page) => $page->has('videoAssets', 7)->where('outputs.0.payload.text', 'لم أركب المساعد بعد.'));
         $playback = $assets->firstWhere('kind', 'playback');
+        $metadata = AcceptVideo::probe(Storage::disk('reports')->path($playback->path));
+        $videoStream = collect($metadata['streams'])->firstWhere('codec_type', 'video');
+        // Small originals must not be enlarged into costly 720p derivatives.
+        $this->assertSame(320, $videoStream['width']);
+        $this->assertSame(180, $videoStream['height']);
+        $frameAsset = $assets->firstWhere('kind', 'frame-0');
+        $frameSize = getimagesize(Storage::disk('reports')->path($frameAsset->path));
+        $this->assertIsArray($frameSize);
+        $this->assertSame([320, 180], array_slice($frameSize, 0, 2));
         $url = '/tenants/'.$tenant->id.'/reports/'.$report->id.'/media/'.$media->id.'/assets/'.$playback->id;
         $this->get($url, ['Range' => 'bytes=0-15'])->assertStatus(206)->assertHeader('Content-Type', 'video/mp4')->assertHeader('Cache-Control', 'no-store, private');
         [$otherOwner, $otherTenant, $otherEmployee, $otherMember] = $this->workforce();
