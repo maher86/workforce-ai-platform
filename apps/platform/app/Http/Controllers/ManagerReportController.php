@@ -210,7 +210,7 @@ class ManagerReportController extends Controller
             }
             fwrite($stream, "\xEF\xBB\xBF");
             fputcsv($stream, ['ID', 'Employee', 'Submitted UTC', 'Processing', 'Review', 'AI provider', 'Original text', 'English report'], escape: '');
-            foreach ($query->orderBy('id')->cursor() as $report) {
+            foreach ($query->lazyById(200) as $report) {
                 $english = (string) ($report->getAttribute('export_english') ?? $report->getAttribute('export_review') ?? $report->getAttribute('export_summary') ?? '');
                 $original = implode("\n\n", array_filter([$report->source_text, $report->getAttribute('export_transcript')], fn ($value) => is_string($value) && $value !== ''));
                 $values = [(string) $report->id, (string) $report->getAttribute('export_employee'), $report->created_at->toIso8601String(), $report->status, $report->review_status, (string) ($report->getAttribute('export_provider') ?? 'pending'), $original, $english];

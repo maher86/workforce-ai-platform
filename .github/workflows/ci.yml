@@ -112,6 +112,32 @@ jobs:
         run: |
           composer audit --locked
           npm audit --omit=dev --audit-level=high
+      - name: Synthetic 100-user authenticated HTTP benchmark
+        env:
+          WORKFORCE_HTTP_LOAD: '1'
+          APP_ENV: testing
+          DB_DATABASE: workforce_testing
+          DB_URL: ''
+          REDIS_DB: '3'
+          REDIS_CACHE_DB: '4'
+          REDIS_URL: ''
+          CACHE_STORE: redis
+          QUEUE_CONNECTION: redis
+          SESSION_DRIVER: redis
+          WORKFORCE_AI_PROVIDER: demo
+          OPENAI_API_KEY: ''
+        run: |
+          node --check ../../scripts/load-client.mjs
+          for script in ../../scripts/load-*.php ../../scripts/verify-http-load.php; do php -l "$script"; done
+          php ../../scripts/verify-http-load.php
+      - name: Sanitized HTTP benchmark result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: http-load-100-${{ github.run_id }}
+          path: apps/platform/storage/app/benchmarks/latest.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Validate Compose
         working-directory: .
         run: docker compose config --quiet

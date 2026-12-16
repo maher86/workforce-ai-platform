@@ -5,7 +5,6 @@ namespace App\Modules\Media;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\Process\Process;
 use Throwable;
 
 class PrepareMedia
@@ -37,26 +36,22 @@ class PrepareMedia
                 $outputMime = 'image/jpeg';
             } else {
                 $this->require($input->kind === 'audio' && in_array($mime, ['audio/mpeg', 'audio/mp4', 'video/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/webm', 'video/webm', 'audio/ogg', 'application/ogg', 'audio/3gpp', 'video/3gpp', 'audio/3gpp2', 'video/3gpp2', 'audio/amr', 'audio/amr-wb', 'audio/aac', 'audio/x-aac', 'audio/x-hx-aac-adts'], true));
-                $probe = new Process(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', $input->sourcePath]);
-                $probe->setTimeout(10)->mustRun();
-                $metadata = json_decode($probe->getOutput(), true, 64, JSON_THROW_ON_ERROR);
+                $metadata = json_decode(BoundedProbe::read(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', $input->sourcePath]), true, 64, JSON_THROW_ON_ERROR);
                 $duration = (float) ($metadata['format']['duration'] ?? 0);
                 // Browser WebM often has no duration header; measure the decoded output.
                 $this->require(is_finite($duration) && $duration <= 180);
                 $streams = $metadata['streams'] ?? [];
-                $this->require(count($streams) > 0);
+                $this->require(count($streams) === 1);
                 foreach ($streams as $stream) {
                     $this->require(($stream['codec_type'] ?? '') === 'audio');
                 }
-                $arguments = ['-t', '181', '-vn', '-ac', '1', '-ar', '24000', '-c:a', 'aac', '-b:a', '96k'];
+                $arguments = ['-t', '181', '-vn', '-ac', '1', '-ar', '24000', '-c:a', 'aac', '-b:a', '96k', '-threads', '1'];
                 $outputMime = 'audio/mp4';
             }
-            $process = new Process(['ffmpeg', '-nostdin', '-v', 'error', '-threads', '1', '-i', $input->sourcePath, '-map_metadata', '-1', ...$arguments, '-y', $disk->path($target)]);
-            $process->setTimeout(25)->mustRun();
+            BoundedProbe::read(['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-threads', '1', '-filter_threads', '1', '-i', $input->sourcePath, '-map_metadata', '-1', ...$arguments, '-y', $disk->path($target)], 65536, 25);
             if ($input->kind === 'audio') {
-                $decoded = new Process(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', $disk->path($target)]);
-                $decoded->setTimeout(10)->mustRun();
-                $duration = (float) (json_decode($decoded->getOutput(), true, 32, JSON_THROW_ON_ERROR)['format']['duration'] ?? 0);
+                $decoded = BoundedProbe::read(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration', '-of', 'json', $disk->path($target)]);
+                $duration = (float) (json_decode($decoded, true, 32, JSON_THROW_ON_ERROR)['format']['duration'] ?? 0);
                 $this->require(is_finite($duration) && $duration > 0 && $duration <= 180.1);
             }
             $outputSize = $disk->size($target);

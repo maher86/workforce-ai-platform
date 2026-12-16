@@ -3,6 +3,7 @@
 use App\Http\Middleware\EmployeeDeviceAccess;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ScopedThrottleRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetUiLocale;
 use App\Http\Middleware\WorkforceStartSession;
@@ -24,6 +25,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias(['throttle' => ScopedThrottleRequests::class]);
+        $middleware->trustHosts(at: function (): array {
+            $hosts = [];
+            foreach ([config('app.url'), config('workforce.public_url')] as $url) {
+                $host = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
+                if (is_string($host) && $host !== '') {
+                    $hosts[] = '^'.preg_quote($host, '/').'$';
+                }
+            }
+
+            return array_values(array_unique($hosts));
+        }, subdomains: false);
         $middleware->append(SecurityHeaders::class);
         // Restore/revalidate the device after session startup, before route auth/guest guards.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, EmployeeDeviceAccess::class);

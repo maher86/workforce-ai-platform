@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
-use Symfony\Component\Process\Process;
 use Throwable;
 
 class PrepareReportVideo
@@ -104,6 +103,6 @@ class PrepareReportVideo
         if ($remaining <= 0) {
             throw new RuntimeException('video_preparation_timeout');
         }
-        (new Process($command))->setTimeout($remaining)->mustRun();
+        BoundedProbe::read($command, 65536, $remaining);
     }
 }

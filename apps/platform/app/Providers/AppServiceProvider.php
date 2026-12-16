@@ -6,6 +6,7 @@ use App\Modules\AIProcessing\DemoReportAI;
 use App\Modules\AIProcessing\OpenAIReportAI;
 use App\Modules\AIProcessing\ProcessReport;
 use App\Modules\AIProcessing\ReportAI;
+use App\Modules\Identity\ProductionSafety;
 use App\Modules\Reporting\ReportSubmitted;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -42,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->isProduction()) {
+            ProductionSafety::check();
+        }
         $this->configureDefaults();
         Event::listen(ReportSubmitted::class, function (ReportSubmitted $event): void {
             try {

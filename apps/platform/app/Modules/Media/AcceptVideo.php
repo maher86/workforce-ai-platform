@@ -5,7 +5,6 @@ namespace App\Modules\Media;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\Process\Process;
 use Throwable;
 
 class AcceptVideo
@@ -17,17 +16,13 @@ class AcceptVideo
     /** @return array<string, mixed> */
     public static function probe(string $path): array
     {
-        $probe = new Process(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration,format_name:stream=codec_type,width,height,avg_frame_rate,r_frame_rate', '-of', 'json', $path]);
-        $probe->setTimeout(8)->mustRun();
-
-        $metadata = json_decode($probe->getOutput(), true, 64, JSON_THROW_ON_ERROR);
+        $metadata = json_decode(BoundedProbe::read(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration,format_name:stream=codec_type,width,height,avg_frame_rate,r_frame_rate', '-of', 'json', $path]), true, 64, JSON_THROW_ON_ERROR);
         if ((float) ($metadata['format']['duration'] ?? 0) <= 0) {
             // Browser MediaRecorder WebM may omit a duration header; inspect packet timestamps without decoding.
-            $packets = new Process(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'packet=pts_time,duration_time', '-of', 'csv=p=0', $path]);
-            $packets->setTimeout(8)->mustRun();
+            $packets = BoundedProbe::read(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'packet=pts_time,duration_time', '-of', 'csv=p=0', $path], 1024 * 1024);
             $last = 0.0;
             $first = 0.0;
-            foreach (explode("\n", $packets->getOutput()) as $packet) {
+            foreach (explode("\n", $packets) as $packet) {
                 $parts = explode(',', $packet);
                 if (is_numeric($parts[0])) {
                     $first = min($first, (float) $parts[0]);

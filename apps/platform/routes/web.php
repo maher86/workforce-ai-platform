@@ -30,7 +30,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('tenants/{tenant}/employees/{membership}/profile', [EmployeeProfileController::class, 'managerUpdate'])->whereNumber(['tenant', 'membership'])->middleware('throttle:20,1');
     Route::get('tenants/{tenant}/employees/{membership}/photo', [EmployeeProfileController::class, 'managerPhoto'])->whereNumber(['tenant', 'membership']);
     Route::get('tenants/{tenant}/reports', [ManagerReportController::class, 'index'])->whereNumber('tenant');
-    Route::get('tenants/{tenant}/reports/export', [ManagerReportController::class, 'export'])->whereNumber('tenant');
+    Route::get('tenants/{tenant}/reports/export', [ManagerReportController::class, 'export'])->whereNumber('tenant')->middleware('throttle:2,1');
     Route::get('tenants/{tenant}/reports/{report}/source-history/{change}', [ManagerReportController::class, 'sourceHistory'])->whereNumber(['tenant', 'report', 'change']);
     Route::get('tenants/{tenant}/reports/{report}', [ManagerReportController::class, 'show'])->whereNumber(['tenant', 'report']);
     Route::delete('tenants/{tenant}/reports/{report}', [ManagerReportController::class, 'destroy'])->whereNumber(['tenant', 'report'])->middleware('throttle:10,1');
