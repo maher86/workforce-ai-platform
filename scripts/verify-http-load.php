@@ -128,7 +128,7 @@ try {
     $client = new Process(['node',__DIR__.'/load-client.mjs',$temporary.'/clients.json'],$applicationRoot);
     $client->setTimeout(300); $client->disableOutput();
     $submittedAfter = now()->subSecond();
-    $client->start();
+    $client->start(); $processes[] = $client;
     $readyAt = $httpAt = null;
     do {
         if (! $client->isRunning() && $httpAt === null) $httpAt = microtime(true);

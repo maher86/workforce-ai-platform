@@ -49,8 +49,8 @@ async function request(user, operation, target, options = {}, expected = [200]) 
 }
 
 const failures = [];
-async function phase(fn) {
-    const result = await Promise.allSettled(fixture.users.map(fn));
+async function phase(fn, users = fixture.users) {
+    const result = await Promise.allSettled(users.map(fn));
     for (const entry of result) if (entry.status === 'rejected') failures.push(String(entry.reason?.message ?? 'Request failed'));
 }
 await phase(user => request(user,'initial_read',user.key?'/employee':`/tenants/${user.tenant}/reports?range=30`));
@@ -86,7 +86,7 @@ await phase(user=>request(user,'tenant_denial',user.key
     ? `/employee/reports/${fixture.foreignReports[user.tenant]}`
     : `/tenants/${fixture.foreignTenants[user.tenant]}/reports`,{},[404]));
 const employees = fixture.users.filter(u=>u.key);
-for(const user of employees.slice(0,5)) {
+await phase(async user => {
     await request(user,'valid_device_proof','/employee',{captureProof:true});
     await request(user,'replay_denial','/employee',{replay:user.replayProof},[401]);
     await request(user,'invalid_device_proof','/employee', {badProof:true},[401]);
@@ -97,7 +97,7 @@ for(const user of employees.slice(0,5)) {
         await request(user,'private_range',`/employee/reports/${user.report}/media/${media}`,{headers:{Range:'bytes=0-31'}},[206]);
         await request(user,'foreign_private_range',`/employee/reports/${fixture.foreignReports[user.tenant]}/media/${media}`,{headers:{Range:'bytes=0-31'}},[404]);
     }
-}
+}, employees.slice(0,5));
 const sorted = xs=>xs.slice().sort((a,b)=>a-b);
 const percentile = (values,p)=>{const v=sorted(values);return v.length?Math.round(v[Math.max(0,Math.ceil(p*v.length)-1)]*100)/100:0;};
 const groups=Object.fromEntries(Object.entries(metrics).map(([name,values])=>[name,{
