@@ -6,11 +6,16 @@ use App\Models\User;
 use App\Modules\Identity\ManageWorkforce;
 use App\Modules\Identity\ProductionSafety;
 use App\Modules\Media\BoundedProbe;
+use App\Modules\Media\MediaDirectory;
 use App\Modules\Reporting\Report;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToCreateDirectory;
 use LogicException;
+use Mockery;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Tests\TestCase;
@@ -90,6 +95,31 @@ class SecurityResourceTest extends TestCase
             $this->assertSame('media_probe_timeout', $error->getMessage());
             $this->assertNull($error->getPrevious());
             $this->assertLessThan(2, microtime(true) - $started);
+        }
+    }
+
+    public function test_concurrent_media_directory_creation_succeeds_but_real_storage_failure_is_not_hidden(): void
+    {
+        Storage::fake('reports');
+        $real = Storage::disk('reports');
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('makeDirectory')->with('.incoming')->once()->andReturnUsing(function () use ($real): void {
+            // The competing request creates the directory after our initial check.
+            $real->makeDirectory('.incoming');
+            throw UnableToCreateDirectory::atLocation('synthetic-private-location', 'File exists');
+        });
+        $disk->shouldReceive('directoryExists')->with('.incoming')->once()->andReturnUsing(fn () => $real->directoryExists('.incoming'));
+        $disk->shouldReceive('makeDirectory')->with('synthetic-failure')->once()->andThrow(UnableToCreateDirectory::atLocation('synthetic-private-location', 'Permission denied'));
+        $disk->shouldReceive('directoryExists')->with('synthetic-failure')->once()->andReturn(false);
+        Storage::shouldReceive('disk')->with('reports')->andReturn($disk);
+        MediaDirectory::ensure('.incoming');
+        $this->assertTrue($real->directoryExists('.incoming'));
+        try {
+            MediaDirectory::ensure('synthetic-failure');
+            $this->fail('A real storage failure must not be hidden');
+        } catch (RuntimeException $error) {
+            $this->assertSame('media_directory_unavailable', $error->getMessage());
+            $this->assertNull($error->getPrevious());
         }
     }
 

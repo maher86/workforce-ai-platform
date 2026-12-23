@@ -27,7 +27,7 @@ class PrepareReportVideo
         }
         $disk = Storage::disk('reports');
         $folder = $report->tenant_id.'/'.$report->id.'/video-'.Str::uuid();
-        $disk->makeDirectory($folder);
+        MediaDirectory::ensure($folder);
         $paths = [];
         $assets = [];
         $start = hrtime(true);

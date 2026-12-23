@@ -16,7 +16,7 @@ class PrepareMedia
         }
         $disk = Storage::disk('reports');
         $target = '.incoming/'.Str::uuid().($input->kind === 'image' ? '.jpg' : '.m4a');
-        $disk->makeDirectory('.incoming');
+        MediaDirectory::ensure('.incoming');
         try {
             $size = filesize($input->sourcePath);
             $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($input->sourcePath);

@@ -64,7 +64,7 @@ class AcceptVideo
             if ($width < 1 || $height < 1 || max($width, $height) > 1920 || $width * $height > 1920 * 1080 || $fps <= 0 || $fps > 60) {
                 throw new \RuntimeException('invalid_video');
             }
-            $disk->makeDirectory('.incoming');
+            MediaDirectory::ensure('.incoming');
             $source = fopen($input->sourcePath, 'rb');
             if ($source === false) {
                 throw new \RuntimeException('invalid_video');
