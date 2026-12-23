@@ -108,10 +108,6 @@ jobs:
           OPENAI_API_KEY: ''
           BCRYPT_ROUNDS: '4'
         run: php ../../scripts/verify-device-binding.php
-      - name: Dependency audits
-        run: |
-          composer audit --locked
-          npm audit --omit=dev --audit-level=high
       - name: Synthetic 100-user authenticated HTTP benchmark
         env:
           WORKFORCE_HTTP_LOAD: '1'
@@ -138,6 +134,10 @@ jobs:
           path: apps/platform/storage/app/benchmarks/latest.json
           if-no-files-found: ignore
           retention-days: 14
+      - name: Dependency audits
+        run: |
+          composer audit --locked
+          npm audit --omit=dev --audit-level=high
       - name: Validate Compose
         working-directory: .
         run: docker compose config --quiet
