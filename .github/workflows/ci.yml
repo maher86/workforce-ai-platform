@@ -130,13 +130,17 @@ jobs:
         run: |
           node --check ../../scripts/load-client.mjs
           for script in ../../scripts/load-*.php ../../scripts/verify-http-load.php; do php -l "$script"; done
-          php ../../scripts/verify-http-load.php
+          for cycle in 1 2 3; do
+            echo "Synthetic 100-user cycle $cycle of 3"
+            php ../../scripts/verify-http-load.php
+            cp storage/app/benchmarks/latest.json "storage/app/benchmarks/cycle-$cycle.json"
+          done
       - name: Sanitized HTTP benchmark result
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: http-load-100-${{ github.run_id }}
-          path: apps/platform/storage/app/benchmarks/latest.json
+          name: http-load-100-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/platform/storage/app/benchmarks/*.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Dependency audits

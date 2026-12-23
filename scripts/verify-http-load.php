@@ -160,6 +160,7 @@ try {
     $result['historical_reports']=count($historicalReports);
     $result['runtime']='PHP CLI-server / 4 workers, 2 text workers, 1 video worker, colocated Node client';
     $result['provider']='demo'; $result['real_provider_or_device_sla']=false; $result['opcache_available']=extension_loaded('Zend OPcache');
+    $result['diagnostics'] = is_file($temporary.'/diagnostics.ndjson') ? array_map(fn ($line) => json_decode($line,true),array_filter(explode("\n", file_get_contents($temporary.'/diagnostics.ndjson')))) : [];
     unset($result['reports']);
     // Correctness and generous CI regression budgets, not production SLAs.
     $result['budgets_passed'] = $result['groups']['initial_read']['p95_ms']<15000 && $result['groups']['steady_read']['p95_ms']<15000 && $result['groups']['steady_read']['requests']>=1000 && max($result['groups']['submit_audio']['p95_ms'],$result['groups']['submit_video']['p95_ms'],$result['groups']['submit_text']['p95_ms'])<30000;

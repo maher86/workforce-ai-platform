@@ -2,7 +2,9 @@
 
 namespace App\Modules\Identity;
 
+use Illuminate\Database\ConfigurationUrlParser;
 use LogicException;
+use Throwable;
 
 final class ProductionSafety
 {
@@ -25,11 +27,11 @@ final class ProductionSafety
         if (config('database.default') !== 'pgsql') {
             $unsafe[] = 'DB_CONNECTION';
         }
-        $password = (string) config('database.connections.pgsql.password');
-        $connectionUrl = config('database.connections.pgsql.url');
-        if (is_string($connectionUrl) && $connectionUrl !== '') {
-            $connection = parse_url($connectionUrl);
-            $password = is_array($connection) ? rawurldecode((string) ($connection['pass'] ?? '')) : '';
+        try {
+            $connection = (new ConfigurationUrlParser)->parseConfiguration(config('database.connections.pgsql'));
+            $password = (string) ($connection['password'] ?? '');
+        } catch (Throwable) {
+            $password = '';
         }
         if (in_array(strtolower($password), ['', 'local-development-only', 'password', 'secret', 'workforce'], true)) {
             $unsafe[] = 'DB_CREDENTIALS';

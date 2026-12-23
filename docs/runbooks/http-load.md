@@ -2,7 +2,7 @@
 
 Run `./scripts/verify-http-load.ps1` after all other database tests/probes finish. Requires the existing Docker services, migrated **workforce_testing**, built frontend, FFmpeg and Node 22. This is destructive only to its generated synthetic fixtures; it must never target a customer database. The script refuses non-testing PostgreSQL, non-local DB hosts, paid AI, non-isolated Redis databases/prefixes and unexpected paths. It binds only container loopback and publishes no port.
 
-The same probe runs sequentially in CI after application checks. Its sanitized JSON is retained as a 14-day artifact. Do not publish temporary client manifests: they contain generated session cookies and signing keys and are deleted during cleanup.
+CI runs three sequential cycles after application checks to catch intermittent concurrency failures. Each uses 100 users and fresh fixtures. Sanitized per-cycle JSON is retained as a 14-day artifact. Do not publish temporary client manifests: they contain generated session cookies and signing keys and are deleted during cleanup.
 
 ## Scenario
 
