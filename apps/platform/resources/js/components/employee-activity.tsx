@@ -9,8 +9,10 @@ import {
     Clock3,
     FileAudio,
     FileText,
+    Film,
     LoaderCircle,
     RefreshCw,
+    Play,
     TriangleAlert,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +20,7 @@ import { useReportProgress } from '@/hooks/use-report-upload';
 import { processingReport } from '@/lib/report-progress';
 import type { DayPages } from '@/components/report-day-accordion';
 import VoicePlayback from '@/components/voice-playback';
+import { useUiLocale } from '@/hooks/use-ui-locale';
 type ReportItem = {
     id: number;
     status: string;
@@ -37,6 +40,7 @@ function Day({
     scope: string | null;
     refreshKey: string;
 }) {
+    const { t } = useUiLocale();
     const [reports, setReports] = useState<ReportItem[]>([]);
     const [loaded, setLoaded] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -177,9 +181,32 @@ function Day({
                             ))}
                         <Link
                             href={`/employee/reports/${report.id}`}
-                            aria-label={`صور وتفاصيل التقرير ${report.id}`}
+                            aria-label={
+                                report.attachments.some(
+                                    (item) => item.kind === 'video',
+                                )
+                                    ? `${t('فيديو التقرير')} ${report.id}`
+                                    : `صور وتفاصيل التقرير ${report.id}`
+                            }
                             className="flex shrink-0 items-center gap-1"
                         >
+                            {report.attachments
+                                .filter((item) => item.kind === 'video')
+                                .map((item) => (
+                                    <span
+                                        key={item.id}
+                                        title={t('تشغيل الفيديو')}
+                                        className="relative grid h-11 w-12 place-items-center rounded-xl bg-orange-50 text-orange-600"
+                                    >
+                                        <Film size={25} aria-hidden="true" />
+                                        <Play
+                                            size={11}
+                                            fill="currentColor"
+                                            aria-hidden="true"
+                                            className="absolute end-1 bottom-1 rounded-full bg-orange-50"
+                                        />
+                                    </span>
+                                ))}
                             {report.attachments
                                 .filter((item) => item.kind === 'image')
                                 .slice(0, 2)
