@@ -23,5 +23,20 @@ function loadBootstrap(bool $http = false): array
         throw new RuntimeException('Load environment guard failed');
     }
     config(['filesystems.disks.reports.root' => $mediaRoot.'/media']);
+    // Benchmark-only diagnostics: no SQL/bindings, headers, paths or exception
+    // messages. Keep enough metadata to diagnose an unexpected HTTP 500.
+    $operation = 'unknown';
+    DB::connection()->beforeExecuting(function (string $sql) use (&$operation): void {
+        $operation = preg_match('/^\s*(insert into|update|delete from)\s+"?([a-z_]+)"?/i', $sql, $match)
+            ? strtolower($match[1].':'.$match[2]) : 'read_or_other';
+    });
+    $app['events']->listen(\Illuminate\Log\Events\MessageLogged::class, function ($event) use ($mediaRoot, &$operation): void {
+        $exception = $event->context['exception'] ?? null;
+        if (! $exception instanceof Throwable && $event->message !== 'database_operation_failed') return;
+        $entry = ['operation' => $operation, 'exception' => $exception instanceof Throwable ? $exception::class : 'database_operation_failed',
+            'sqlstate' => preg_match('/^[A-Z0-9]{5}$/D', (string) ($event->context['sqlstate'] ?? '')) ? $event->context['sqlstate'] : null,
+            'source' => $exception instanceof Throwable ? basename($exception->getFile()).':'.$exception->getLine() : null];
+        file_put_contents($mediaRoot.'/diagnostics.ndjson', json_encode($entry, JSON_THROW_ON_ERROR).PHP_EOL, FILE_APPEND | LOCK_EX);
+    });
     return [$app, $root, $kernel];
 }

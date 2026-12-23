@@ -167,15 +167,16 @@ try {
     File::ensureDirectoryExists($applicationRoot.'/storage/app/benchmarks');
     file_put_contents($applicationRoot.'/storage/app/benchmarks/latest.json',json_encode($result,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));
     echo json_encode($result,JSON_THROW_ON_ERROR).PHP_EOL;
-} catch (Throwable) {
+} catch (Throwable $error) {
     if (is_file($temporary.'/client-result.json')) {
         $safe=json_decode(file_get_contents($temporary.'/client-result.json'),true); unset($safe['reports']);
         $safe['success']=false; $safe['failure_stage']=$stage;
+        $safe['diagnostics'] = is_file($temporary.'/diagnostics.ndjson') ? array_map(fn ($line) => json_decode($line,true),array_filter(explode("\n", file_get_contents($temporary.'/diagnostics.ndjson')))) : [];
         File::ensureDirectoryExists($applicationRoot.'/storage/app/benchmarks');
         file_put_contents($applicationRoot.'/storage/app/benchmarks/latest.json',json_encode($safe,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));
         echo json_encode($safe).PHP_EOL;
     }
-    echo "Isolated HTTP load benchmark failed; details redacted.\n";
+    echo 'Isolated HTTP load benchmark failed at '.$stage.' ('.$error::class."); details redacted.\n";
 } finally {
     foreach (array_reverse($processes) as $process) if ($process->isRunning()) {
         $pid = $process->getPid();
