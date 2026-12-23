@@ -442,6 +442,8 @@
     "استخدام حسب الموظف": "Use reported by employee",
     "إزالة حسب الموظف": "Removal reported by employee",
     "غير واضح": "Unclear",
+    "مفعّل": "Enabled",
+    "متوقف": "Disabled",
     "طبقة تتبّع الفيديو": "Video tracking overlay",
     "تتبّع اليدين معًا": "Track both hands",
     "اليدان": "Both hands",

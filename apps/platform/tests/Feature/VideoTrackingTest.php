@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EmployeeDeviceAccess;
 use App\Models\User;
 use App\Modules\Identity\ManageWorkforce;
 use App\Modules\Identity\Membership;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class VideoTrackingTest extends TestCase
@@ -75,7 +77,7 @@ class VideoTrackingTest extends TestCase
         $this->actingAs($owner)->postJson('/tenants/'.$tenant->id.'/reports/'.$report->id.'/tracking', $this->command($media))->assertConflict();
         $employee = User::query()->findOrFail($member->user_id);
         // Exercise the management authorization beyond the device-login redirect.
-        $this->withoutMiddleware(\App\Http\Middleware\EmployeeDeviceAccess::class);
+        $this->withoutMiddleware(EmployeeDeviceAccess::class);
         $employee->forceFill(['email_verified_at' => now()])->save();
         $this->actingAs($employee)->postJson($url, ['enabled' => true])->assertForbidden();
         $manager = User::factory()->create(['company_id' => $tenant->id]);
@@ -104,7 +106,7 @@ class VideoTrackingTest extends TestCase
         $this->postJson($base, [...$this->command($media), 'source_version' => 2])->assertConflict();
         $employee = User::query()->findOrFail($member->user_id);
         $employee->forceFill(['email_verified_at' => now()])->save();
-        $this->withoutMiddleware(\App\Http\Middleware\EmployeeDeviceAccess::class);
+        $this->withoutMiddleware(EmployeeDeviceAccess::class);
         $this->actingAs($employee)->postJson($base, $this->command($media))->assertForbidden();
         $this->assertDatabaseCount('video_tracking_runs', 0);
     }
@@ -252,7 +254,7 @@ class VideoTrackingTest extends TestCase
         }
         [$owner, $tenant, , $report, $media] = $this->fixture();
         $asset = ReportVideoAsset::query()->where('tenant_id', $tenant->id)->where('media_id', $media->id)->where('kind', 'playback')->firstOrFail();
-        $encoder = new \Symfony\Component\Process\Process(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=320x180:r=24:d=1', '-c:v', 'libx264', '-threads', '1', '-pix_fmt', 'yuv420p', Storage::disk('reports')->path($asset->path)]);
+        $encoder = new Process(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=320x180:r=24:d=1', '-c:v', 'libx264', '-threads', '1', '-pix_fmt', 'yuv420p', Storage::disk('reports')->path($asset->path)]);
         $encoder->setTimeout(20)->mustRun();
         app(VideoTrackingFeature::class)->company($owner, $tenant->id, true);
         $run = app(RequestVideoTracking::class)->execute($owner, $tenant->id, $report->id, $this->command($media));

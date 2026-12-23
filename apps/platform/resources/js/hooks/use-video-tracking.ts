@@ -36,6 +36,7 @@ export function useVideoTracking(
     const [error, setError] = useState('');
     const [refresh, setRefresh] = useState(0);
     const generation = useRef(scope);
+    const retry = useRef<{ fingerprint: string; key: string } | null>(null);
     useEffect(() => {
         generation.current = scope;
     }, [scope]);
@@ -145,23 +146,30 @@ export function useVideoTracking(
         const identity = scope;
         setBusy(true);
         setError('');
+        const command = {
+            kind,
+            media_id: context.mediaId,
+            source_version: context.sourceVersion,
+            ...(kind === 'object'
+                ? {
+                      box,
+                      start_ms: Math.floor(
+                          (video.current?.currentTime ?? 0) * 1000,
+                      ),
+                      label,
+                  }
+                : {}),
+        };
+        const fingerprint = `${identity}:${JSON.stringify(command)}`;
+        if (retry.current?.fingerprint !== fingerprint)
+            retry.current = { fingerprint, key: crypto.randomUUID() };
         try {
             await trackingRequest(`${context.base}/tracking`, {
-                kind,
-                media_id: context.mediaId,
-                source_version: context.sourceVersion,
-                request_key: crypto.randomUUID(),
-                ...(kind === 'object'
-                    ? {
-                          box,
-                          start_ms: Math.floor(
-                              (video.current?.currentTime ?? 0) * 1000,
-                          ),
-                          label,
-                      }
-                    : {}),
+                ...command,
+                request_key: retry.current.key,
             });
             if (generation.current !== identity) return;
+            retry.current = null;
             setSelecting(false);
             setBox(null);
             setHandsOn(true);
