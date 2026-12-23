@@ -12,6 +12,7 @@ import type { SourcePages } from '@/components/report-source-history';
 import ServiceFactsForm from '@/components/service-facts-form';
 import type { ServiceFact, FactHistory } from '@/components/service-facts-form';
 import { useUiLocale } from '@/hooks/use-ui-locale';
+import type { TrackingFeature } from '@/lib/video-tracking';
 
 type Report = {
     id: number;
@@ -43,6 +44,7 @@ type Props = {
     }[];
     aiMode: string;
     canDelete: boolean;
+    videoTrackingFeature?: TrackingFeature;
 };
 export default function ShowReport({
     report,
@@ -59,6 +61,7 @@ export default function ShowReport({
     revisions,
     aiMode,
     canDelete,
+    videoTrackingFeature,
 }: Props) {
     const { t, locale, direction } = useUiLocale();
     const base = `/tenants/${report.tenant_id}/reports/${report.id}`;
@@ -173,6 +176,18 @@ export default function ShowReport({
                             )?.payload
                         }
                         pending={pending}
+                        tracking={
+                            !report.deleted_at &&
+                            videoTrackingFeature?.enabled &&
+                            videoTrackingFeature.available
+                                ? {
+                                      base,
+                                      mediaId: item.id,
+                                      sourceVersion: report.source_version,
+                                      feature: videoTrackingFeature,
+                                  }
+                                : undefined
+                        }
                     />
                 ))}
             <ReportTexts

@@ -6,6 +6,13 @@
 @import './workflow-story.css';
 @import './employee-activation.css';
 
+.video-tracking-stage:fullscreen {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 

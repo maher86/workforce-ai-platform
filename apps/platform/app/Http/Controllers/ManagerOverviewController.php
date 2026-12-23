@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Identity\Membership;
 use App\Modules\Identity\Tenant;
 use App\Modules\Identity\TenantAccess;
+use App\Modules\Media\VideoTrackingFeature;
 use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportActivity;
 use App\Modules\Reporting\ReportOutput;
@@ -19,7 +20,7 @@ class ManagerOverviewController extends Controller
 {
     public function index(Request $request, int $tenant, ?int $membership = null): Response
     {
-        app(TenantAccess::class)->manageTeam($request->user(), $tenant);
+        $manager = app(TenantAccess::class)->manageTeam($request->user(), $tenant);
         $data = $request->validate([
             'range' => 'nullable|in:today,yesterday,7,30,month,custom,all',
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
@@ -93,6 +94,7 @@ class ManagerOverviewController extends Controller
             'period' => $period, 'range' => $range, 'summary' => $summary->only(['reports', 'contributors', 'processing', 'failed']),
             'reports' => $reports, 'series' => $series, 'monthly' => $monthly, 'aiMode' => config('workforce.ai_provider'),
             'participation' => $participation, 'chartSeries' => $chartSeries, 'chartGrain' => $chartGrain,
+            'videoTrackingFeature' => app(VideoTrackingFeature::class)->state($tenant), 'canManageTracking' => $manager->role === 'owner',
         ]);
     }
 }

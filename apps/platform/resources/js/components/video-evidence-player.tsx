@@ -3,6 +3,9 @@ import { Play, Film, Maximize } from 'lucide-react';
 import type { VideoAsset } from '@/lib/video';
 import { videoTime } from '@/lib/video';
 import { useUiLocale } from '@/hooks/use-ui-locale';
+import { useVideoTracking } from '@/hooks/use-video-tracking';
+import VideoTrackingControls from './video-tracking-controls';
+import type { TrackingContext } from '@/lib/video-tracking';
 
 export default function VideoEvidencePlayer({
     base,
@@ -11,6 +14,7 @@ export default function VideoEvidencePlayer({
     seek,
     localSrc,
     compact = false,
+    tracking,
 }: {
     base?: string;
     mediaId?: number;
@@ -18,9 +22,12 @@ export default function VideoEvidencePlayer({
     seek?: { seconds: number; key: number };
     localSrc?: string;
     compact?: boolean;
+    tracking?: TrackingContext;
 }) {
     const { t } = useUiLocale();
     const video = useRef<HTMLVideoElement>(null);
+    const stage = useRef<HTMLDivElement>(null);
+    const trackingState = useVideoTracking(tracking, video);
     const [playing, setPlaying] = useState(false);
     const [selected, setSelected] = useState<number | null>(null);
     const frames = assets.filter(
@@ -56,7 +63,8 @@ export default function VideoEvidencePlayer({
             className="min-w-0 overflow-hidden rounded-[1.75rem] border border-white bg-white p-2 shadow-sm sm:p-3"
         >
             <div
-                className={`relative overflow-hidden rounded-[1.25rem] bg-slate-950 ${compact ? '' : 'aspect-video'}`}
+                ref={stage}
+                className={`video-tracking-stage relative overflow-hidden rounded-[1.25rem] bg-slate-950 ${compact ? '' : 'aspect-video'}`}
             >
                 {src ? (
                     <video
@@ -81,7 +89,7 @@ export default function VideoEvidencePlayer({
                         </p>
                     </div>
                 )}
-                {src && !playing && (
+                {src && !playing && !trackingState.selecting && (
                     <button
                         type="button"
                         aria-label={t('تشغيل الفيديو')}
@@ -98,12 +106,15 @@ export default function VideoEvidencePlayer({
                         type="button"
                         aria-label={t('ملء الشاشة')}
                         onClick={() => {
-                            void video.current?.requestFullscreen?.();
+                            void stage.current?.requestFullscreen?.();
                         }}
-                        className="absolute end-3 top-3 grid size-11 place-items-center rounded-full bg-slate-950/50 text-white"
+                        className="absolute end-3 top-3 z-20 grid size-11 place-items-center rounded-full bg-slate-950/50 text-white"
                     >
                         <Maximize size={18} />
                     </button>
+                )}
+                {src && tracking && (
+                    <VideoTrackingControls state={trackingState} overlay />
                 )}
             </div>
             {frames.length > 0 && (
@@ -141,6 +152,7 @@ export default function VideoEvidencePlayer({
                     ))}
                 </div>
             )}
+            {src && tracking && <VideoTrackingControls state={trackingState} />}
         </section>
     );
 }

@@ -4,6 +4,7 @@ import VideoEvidencePlayer from './video-evidence-player';
 import type { VideoAsset, VideoItem } from '@/lib/video';
 import { videoTime } from '@/lib/video';
 import { useUiLocale } from '@/hooks/use-ui-locale';
+import type { TrackingContext } from '@/lib/video-tracking';
 
 export default function VideoReportReview({
     base,
@@ -11,12 +12,14 @@ export default function VideoReportReview({
     assets,
     payload,
     pending,
+    tracking,
 }: {
     base: string;
     mediaId: number;
     assets: VideoAsset[];
     payload?: { items?: VideoItem[]; uncertainties?: string[] };
     pending: boolean;
+    tracking?: TrackingContext;
 }) {
     const { t } = useUiLocale();
     const [seek, setSeek] = useState<{ seconds: number; key: number }>();
@@ -42,6 +45,7 @@ export default function VideoReportReview({
                 mediaId={mediaId}
                 assets={assets}
                 seek={seek}
+                tracking={tracking}
             />
             <aside className="min-w-0 space-y-4 rounded-[1.75rem] border border-white bg-white/95 p-4 shadow-sm sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">

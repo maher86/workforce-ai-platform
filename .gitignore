@@ -26,3 +26,6 @@ apps/platform/public/downloads/
 *.keystore
 .DS_Store
 Thumbs.db
+apps/platform/tracking/.venv/
+apps/platform/tracking/__pycache__/
+apps/platform/tracking/models/

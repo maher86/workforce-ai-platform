@@ -3,6 +3,9 @@
 **/.aws
 **/.codex
 **/node_modules
+**/.venv
+**/__pycache__
+**/tracking/models
 **/vendor
 **/.env
 **/.env.*

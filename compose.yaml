@@ -95,6 +95,41 @@ services:
       app:
         condition: service_healthy
     stop_grace_period: 105s
+  tracking-worker:
+    <<: *app
+    profiles: ["tracking"]
+    volumes:
+      - ./apps/platform:/var/www/html:ro
+      - ./apps/platform/.env.example:/var/www/html/.env:ro
+      - vendor:/var/www/html/vendor:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.tracking
+    image: workforce-platform:tracking
+    command: ["php", "artisan", "tracking:work"]
+    environment:
+      <<: *app-environment
+      OPENAI_API_KEY: ""
+      LOG_CHANNEL: stderr
+      HOME: /tmp
+      MPLCONFIGDIR: /tmp/tracking-mpl
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+    memswap_limit: 1024M
+    pids_limit: 128
+    stop_grace_period: 95s
+    depends_on:
+      app:
+        condition: service_healthy
   scheduler:
     <<: *app
     restart: unless-stopped

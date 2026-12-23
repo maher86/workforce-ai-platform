@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Modules\Audit\Audit;
 use App\Modules\Identity\Membership;
 use App\Modules\Identity\Tenant;
+use App\Modules\Media\VideoTrackingFeature;
 use App\Modules\Reporting\Report;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -25,7 +27,9 @@ class PlatformController extends Controller
             $companies->where('name', 'ilike', '%'.$search.'%');
         }
 
-        return Inertia::render('platform/index', ['companies' => $companies->orderByDesc('id')->paginate(25)->withQueryString(), 'search' => $search]);
+        return Inertia::render('platform/index', ['companies' => $companies->orderByDesc('id')->paginate(25)->withQueryString(), 'search' => $search,
+            'videoTrackingAvailable' => (bool) DB::table('video_tracking_settings')->where('id', 1)->value('enabled'),
+            'videoTrackingReady' => (bool) Cache::get(VideoTrackingFeature::WORKER_KEY, false)]);
     }
 
     public function start(Request $request, int $tenant): RedirectResponse

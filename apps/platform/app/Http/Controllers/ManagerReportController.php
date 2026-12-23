@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Audit\Audit;
 use App\Modules\Identity\Membership;
 use App\Modules\Identity\TenantAccess;
+use App\Modules\Media\VideoTrackingFeature;
 use App\Modules\Reporting\PurgeReport;
 use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportActivity;
@@ -92,6 +93,7 @@ class ManagerReportController extends Controller
             'aiMode' => config('workforce.ai_provider'),
             'sourceChanges' => ReportSourceChange::query()->where('tenant_id', $tenant)->where('report_id', $report)->latest('source_version')->paginate(5, ['id', 'source_version', 'kind', 'created_at'], 'sources_page')->withQueryString(),
             'canDelete' => $actor->role === 'owner' && ! $item->trashed(),
+            'videoTrackingFeature' => app(VideoTrackingFeature::class)->state($tenant),
         ]);
     }
 

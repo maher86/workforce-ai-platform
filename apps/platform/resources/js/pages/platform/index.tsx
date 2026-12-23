@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Building2, LogOut, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import VideoTrackingSettings from '@/components/video-tracking-settings';
 import ManagerLanguageSwitch from '@/components/manager-language-switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,12 +11,16 @@ type Company = { id: number; name: string; created_at: string };
 export default function Platform({
     companies,
     search,
+    videoTrackingAvailable,
+    videoTrackingReady,
 }: {
     companies: {
         data: Company[];
         links: { url: string | null; label: string; active: boolean }[];
     };
     search: string;
+    videoTrackingAvailable: boolean;
+    videoTrackingReady: boolean;
 }) {
     const { t, locale, direction } = useUiLocale();
     const [query, setQuery] = useState(search);
@@ -47,6 +52,17 @@ export default function Platform({
                     </Button>
                 </div>
             </header>
+            <VideoTrackingSettings
+                canManage
+                platform
+                feature={{
+                    enabled: videoTrackingAvailable,
+                    available: videoTrackingAvailable,
+                    ready: videoTrackingReady,
+                    epoch: 0,
+                    platform_epoch: 0,
+                }}
+            />
             <form
                 className="flex gap-3"
                 onSubmit={(event) => {

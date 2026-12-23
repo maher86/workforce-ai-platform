@@ -7,6 +7,8 @@ use App\Modules\AIProcessing\OpenAIReportAI;
 use App\Modules\AIProcessing\ProcessReport;
 use App\Modules\AIProcessing\ReportAI;
 use App\Modules\Identity\ProductionSafety;
+use App\Modules\Media\PythonTrackingAnalyzer;
+use App\Modules\Media\TrackingAnalyzer;
 use App\Modules\Reporting\ReportSubmitted;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -27,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(TrackingAnalyzer::class, PythonTrackingAnalyzer::class);
         $this->app->bind(ReportAI::class, function () {
             if (config('workforce.ai_provider') === 'openai') {
                 return new OpenAIReportAI;

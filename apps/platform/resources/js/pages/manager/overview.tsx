@@ -17,6 +17,8 @@ import { useEffect, useRef, useState } from 'react';
 import ReportLeaderboard from '@/components/report-leaderboard';
 import type { Participation } from '@/components/report-leaderboard';
 import ReportActivityChart from '@/components/report-activity-chart';
+import VideoTrackingSettings from '@/components/video-tracking-settings';
+import type { TrackingFeature } from '@/lib/video-tracking';
 
 type Person = {
     id: number;
@@ -60,6 +62,8 @@ type Props = {
     participation: Participation;
     chartSeries: { day: string; total: number }[];
     chartGrain: 'hour' | 'day' | 'month';
+    videoTrackingFeature: TrackingFeature;
+    canManageTracking: boolean;
 };
 const labels: Record<string, string> = {
     submitted: 'تم الاستلام',
@@ -115,6 +119,8 @@ export default function Overview({
     participation,
     chartSeries,
     chartGrain,
+    videoTrackingFeature,
+    canManageTracking,
 }: Props) {
     const { t, locale, direction } = useUiLocale();
 
@@ -272,6 +278,11 @@ export default function Overview({
                     </button>
                 </nav>
             </header>
+            <VideoTrackingSettings
+                tenant={tenant.id}
+                feature={videoTrackingFeature}
+                canManage={canManageTracking}
+            />
             {people.length === 0 && (
                 <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-orange-100 bg-white p-6">
                     <div>

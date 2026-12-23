@@ -1,0 +1,9 @@
+ARG TRACKING_BASE=workforce-platform:development
+FROM ${TRACKING_BASE}
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libgl1 libegl1 libgles2 libglib2.0-0 libportaudio2 libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN test -x /opt/workforce-tracking/bin/python || python3 -m venv /opt/workforce-tracking
+COPY apps/platform/tracking/requirements.lock /tmp/tracking-requirements.lock
+RUN /opt/workforce-tracking/bin/pip install --disable-pip-version-check --no-cache-dir --require-hashes -r /tmp/tracking-requirements.lock
+COPY apps/platform/tracking/model.py apps/platform/tracking/install_model.py /tmp/tracking-model/
+RUN /opt/workforce-tracking/bin/python /tmp/tracking-model/install_model.py /opt/workforce-tracking/hand_landmarker.task
+ENV OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TF_NUM_INTRAOP_THREADS=1 TF_NUM_INTEROP_THREADS=1 OPENCV_FFMPEG_CAPTURE_OPTIONS="threads;1"

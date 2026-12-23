@@ -8,6 +8,7 @@ use App\Http\Controllers\ManagerReportController;
 use App\Http\Controllers\PlatformController;
 use App\Http\Controllers\ServiceFactsController;
 use App\Http\Controllers\UiLocaleController;
+use App\Http\Controllers\VideoTrackingController;
 use App\Http\Controllers\WorkforceController;
 use App\Http\Controllers\WorkInsightsController;
 use App\Http\Middleware\PlatformAdministrator;
@@ -18,11 +19,15 @@ Route::post('locale', [UiLocaleController::class, 'update'])->middleware('thrott
 
 Route::middleware(['auth', 'verified', PlatformAdministrator::class, 'password.confirm:password.confirm,600'])->prefix('platform')->group(function () {
     Route::get('/', [PlatformController::class, 'index']);
+    Route::post('video-tracking', [VideoTrackingController::class, 'platform'])->middleware('throttle:10,1');
     Route::post('companies/{tenant}/diagnostics', [PlatformController::class, 'start'])->whereNumber('tenant')->middleware('throttle:10,1');
     Route::get('diagnostics/{access}', [PlatformController::class, 'show'])->whereNumber('access')->middleware('throttle:30,1');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('tenants/{tenant}/video-tracking', [VideoTrackingController::class, 'company'])->whereNumber('tenant')->middleware('throttle:10,1');
+    Route::post('tenants/{tenant}/reports/{report}/tracking', [VideoTrackingController::class, 'store'])->whereNumber(['tenant', 'report'])->middleware('throttle:10,1');
+    Route::get('tenants/{tenant}/reports/{report}/tracking', [VideoTrackingController::class, 'index'])->whereNumber(['tenant', 'report'])->middleware('throttle:60,1');
     Route::get('tenants/{tenant}/employees/{membership}/reports', [ManagerOverviewController::class, 'index'])->whereNumber(['tenant', 'membership']);
     Route::post('tenants/{tenant}/reports/{report}/service-facts', [ServiceFactsController::class, 'store'])->whereNumber(['tenant', 'report'])->middleware('throttle:30,1');
     Route::get('tenants/{tenant}/insights', [WorkInsightsController::class, 'index'])->whereNumber('tenant');
