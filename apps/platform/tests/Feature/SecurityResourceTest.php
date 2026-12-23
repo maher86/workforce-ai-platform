@@ -37,7 +37,7 @@ class SecurityResourceTest extends TestCase
         try {
             $this->app->detectEnvironment(fn () => 'production');
             $this->get('http://attacker.invalid/login')->assertStatus(400);
-            $this->get('/login')->assertOk();
+            $this->get('http://localhost/login')->assertOk();
         } finally {
             $this->app->detectEnvironment(fn () => 'testing');
             Request::setTrustedHosts([]);
