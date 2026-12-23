@@ -14,6 +14,7 @@ export default function VideoEvidencePlayer({
     seek,
     localSrc,
     compact = false,
+    loop = false,
     tracking,
 }: {
     base?: string;
@@ -22,6 +23,7 @@ export default function VideoEvidencePlayer({
     seek?: { seconds: number; key: number };
     localSrc?: string;
     compact?: boolean;
+    loop?: boolean;
     tracking?: TrackingContext;
 }) {
     const { t } = useUiLocale();
@@ -72,6 +74,7 @@ export default function VideoEvidencePlayer({
                         src={src}
                         poster={frames[0] ? url(frames[0].id) : undefined}
                         controls
+                        loop={loop}
                         playsInline
                         preload="metadata"
                         aria-label={t('تشغيل فيديو التقرير')}

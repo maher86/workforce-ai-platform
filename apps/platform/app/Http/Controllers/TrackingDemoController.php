@@ -19,7 +19,11 @@ class TrackingDemoController extends Controller
         $this->guard($request);
         $path = storage_path('app/tracking-demo/demo.json');
         abort_unless(is_file($path), 404);
-        $demo = json_decode(file_get_contents($path), true, 64, JSON_THROW_ON_ERROR);
+        $contents = file_get_contents($path);
+        if ($contents === false) {
+            abort(404);
+        }
+        $demo = json_decode($contents, true, 64, JSON_THROW_ON_ERROR);
 
         return Inertia::render('demo/tracking', ['demo' => $demo]);
     }

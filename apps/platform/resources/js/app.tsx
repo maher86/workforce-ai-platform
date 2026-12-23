@@ -18,6 +18,7 @@ void createInertiaApp({
             case name.startsWith('employee/'):
                 return EmployeeLayout;
             case name === 'welcome':
+            case name === 'demo/tracking':
             case name.startsWith('workforce/'):
             case name.startsWith('platform/'):
             case name.startsWith('reports/'):

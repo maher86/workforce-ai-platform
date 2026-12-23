@@ -50,8 +50,8 @@ export default function TrackingDemo({ demo }: { demo: Demo }) {
                     <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs text-orange-200">
                         <FlaskConical size={15} />
                         {ar
-                            ? 'تجربة مستقلة · نتائج تشغيل فعلية'
-                            : 'Isolated demo · actual inference results'}
+                            ? 'اختبار مركّب · تتبّع فعلي'
+                            : 'Composite test · actual tracking'}
                     </div>
                     <h1 className="text-2xl font-bold sm:text-3xl">
                         {ar
@@ -60,19 +60,20 @@ export default function TrackingDemo({ demo }: { demo: Demo }) {
                     </h1>
                     <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-300">
                         {ar
-                            ? 'هذا مشغّل الفيديو نفسه المستخدم في تقاريرك، مع نتائج محفوظة من محرك Python الفعلي. لم نضف تقريرًا لأي موظف ولم نستخدم خدمة AI مدفوعة.'
-                            : 'The same video player used in your reports, with recorded results from the actual Python engine. No employee report was added and no paid AI service was used.'}
+                            ? 'شغّل المقطع، ثم استخدم زر اليدين ورمز العين لإظهار التتبّع وإخفائه.'
+                            : 'Play the clip, then toggle the hands and eye buttons to show or hide tracking.'}
                     </p>
                 </section>
+                <VideoEvidencePlayer
+                    localSrc="/demo/tracking/video"
+                    tracking={tracking}
+                    loop
+                />
                 <p className="rounded-2xl border border-orange-100 bg-orange-50 p-4 text-sm leading-7 text-orange-900">
                     {ar
                         ? 'المقطع التجريبي مركّب: عينة عامة لحركة يد، وبجانبها نسختها المعكوسة لاختبار ظهور يدين، مع هدف صناعي متحرك. المفاصل والمربع ناتجان من التحليل الفعلي؛ المقطع لا يصوّر موظفًا أو قطعة ورشة.'
                         : 'This is a composite test clip: a public hand-motion sample and its mirrored copy to test two visible hands, plus a moving synthetic target. Joints and the box come from actual inference; this is not employee or workshop footage.'}
                 </p>
-                <VideoEvidencePlayer
-                    localSrc="/demo/tracking/video"
-                    tracking={tracking}
-                />
                 <section className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-2xl border border-white bg-white p-5">
                         <Hand className="mb-2 text-orange-500" size={23} />

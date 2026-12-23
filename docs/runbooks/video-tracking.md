@@ -10,6 +10,12 @@ The company owner opens their manager dashboard, expands Video tracking and enab
 
 ## Reversal and failure
 
+### Separate local demonstration
+
+The optional `http://localhost:18000/demo/tracking` page reuses the real player with readonly recorded inference results. It is disabled by default, requires `APP_ENV=local`, `WORKFORCE_TRACKING_DEMO=true` and a loopback hostname, and is denied in production. It reads only fixed ignored fixtures under `storage/app/tracking-demo`; it never queries or creates employee reports. Keep it disabled on public/production hosts.
+
+`tracking/build_demo.py` accepts only the SHA256-pinned public TensorFlow `asl_hand.25fps.mp4` test fixture. It creates a clearly disclosed composite from the original hand motion and a mirrored copy, adds a synthetic textured target and runs the actual hand/object analyzers. The displayed coverage is measured from those outputs, not invented. It is not footage of two hands belonging to one person, real workshop work or proof of physical-device/workshop accuracy. Local output files are `demo.mp4` and `demo.json`; copy those two files to the fixed ignored directory. Playback loops only in this demonstration after the viewer presses play. Stored-result controls can hide/show overlays; choosing a fresh ROI remains the normal authenticated report workflow.
+
 Turn off the same dashboard switch. It cancels active attempts and hides overlays without changing original video or report counts. Platform administrators can disable availability globally from the separate protected platform dashboard. Keep settings-change audit records. Re-enable explicitly and request a fresh attempt when needed. Completed current-source results may be shown again after re-enable.
 
 Worker heartbeat expires after180s; a missing heartbeat blocks new admission and shows an unavailable diagnostic. Check `./scripts/tracking.ps1 Status` and sanitized worker logs. Scheduler recovery runs every minute. Do not retry indefinitely or scale CV workers without measuring VPS CPU/RAM and other queue latency. A paused company still retains completed results and storage charges; permanent purge follows existing authorized report retention procedures.

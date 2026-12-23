@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -284,6 +285,28 @@ class VideoTrackingTest extends TestCase
                 $this->assertNull($exception->getPrevious());
             }
             $this->assertLessThan(5, microtime(true) - $started);
+        }
+    }
+
+    public function test_public_fixture_preview_is_opt_in_and_unavailable_in_production(): void
+    {
+        $disk = Storage::disk('reports');
+        $disk->put('isolated-demo/app/tracking-demo/demo.json', json_encode(['sourceName' => 'Synthetic public fixture', 'runs' => []], JSON_THROW_ON_ERROR));
+        $storage = storage_path();
+        $this->app->useStoragePath($disk->path('isolated-demo'));
+        try {
+            $this->app->instance('env', 'local');
+            config(['tracking.demo' => false]);
+            $this->getJson('http://localhost/demo/tracking')->assertNotFound();
+            config(['tracking.demo' => true]);
+            $this->app->instance('env', 'production');
+            $this->getJson('http://localhost/demo/tracking')->assertNotFound();
+            $this->getJson('http://localhost/demo/tracking/video')->assertNotFound();
+            $this->app->instance('env', 'local');
+            $this->get('http://localhost/demo/tracking')->assertOk()->assertInertia(fn (Assert $page) => $page->component('demo/tracking')->where('demo.sourceName', 'Synthetic public fixture'));
+        } finally {
+            $this->app->useStoragePath($storage);
+            $this->app->instance('env', 'testing');
         }
     }
 }
