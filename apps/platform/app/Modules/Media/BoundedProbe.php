@@ -3,6 +3,7 @@
 namespace App\Modules\Media;
 
 use RuntimeException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 use Throwable;
 
@@ -34,6 +35,8 @@ final class BoundedProbe
             });
 
             return $output;
+        } catch (ProcessTimedOutException) {
+            throw new RuntimeException('media_probe_timeout');
         } catch (Throwable) {
             // Never retain a decoder command, temporary path or its raw output as previous exception.
             throw new RuntimeException('media_probe_failed');

@@ -8,6 +8,7 @@ The same probe runs sequentially in CI after application checks. Its sanitized J
 
 - 100 authenticated concurrent virtual users: 95 Android-contract employees and five managers across five companies.
 - 9,500 pre-existing synthetic reports, SQL-filtered dashboards/search, streaming CSV export, progress polling and receipt reconciliation.
+- After the initial synchronized burst, all 100 sessions repeat reads for 30 seconds with 1.5–2 seconds of think time; at least 1,000 steady-phase requests must complete. Throughput includes think time and is not maximum server capacity.
 - 95 new reports: real synthetic audio/video uploads and text, with optional synthetic images. Ten idempotent resubmissions must not create duplicates.
 - Real encrypted sessions, CSRF, ECDSA P-256 request signatures, nonce replay and invalid signature rejection, cross-company denial and private byte-range media access.
 - Two text queue workers and one video worker must finish all reports with no failed jobs, queue backlog or cross-company outputs.

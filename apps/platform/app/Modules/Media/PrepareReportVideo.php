@@ -92,7 +92,7 @@ class PrepareReportVideo
             return new StageResult(['assets' => $ids], 'ffmpeg-video-v1', [], 'local');
         } catch (Throwable $exception) {
             $disk->delete($paths);
-            throw new RuntimeException($exception instanceof ProcessTimedOutException || $exception->getMessage() === 'video_preparation_timeout' ? 'video_preparation_timeout' : 'video_preparation_failed');
+            throw new RuntimeException($exception instanceof ProcessTimedOutException || in_array($exception->getMessage(), ['video_preparation_timeout', 'media_probe_timeout'], true) ? 'video_preparation_timeout' : 'video_preparation_failed');
         }
     }
 

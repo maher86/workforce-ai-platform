@@ -80,6 +80,19 @@ class SecurityResourceTest extends TestCase
         }
     }
 
+    public function test_media_process_deadline_is_enforced_without_raw_diagnostics(): void
+    {
+        $started = microtime(true);
+        try {
+            BoundedProbe::read(['php', '-r', 'usleep(500000);'], 1024, 0.05);
+            $this->fail('Media process exceeded its deadline');
+        } catch (RuntimeException $error) {
+            $this->assertSame('media_probe_timeout', $error->getMessage());
+            $this->assertNull($error->getPrevious());
+            $this->assertLessThan(2, microtime(true) - $started);
+        }
+    }
+
     public function test_export_uses_bounded_batches_and_rejects_floods_and_foreign_company(): void
     {
         $owner = User::factory()->create();

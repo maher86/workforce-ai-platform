@@ -162,7 +162,7 @@ try {
     $result['provider']='demo'; $result['real_provider_or_device_sla']=false; $result['opcache_available']=extension_loaded('Zend OPcache');
     unset($result['reports']);
     // Correctness and generous CI regression budgets, not production SLAs.
-    $result['budgets_passed'] = $result['groups']['initial_read']['p95_ms']<15000 && max($result['groups']['submit_audio']['p95_ms'],$result['groups']['submit_video']['p95_ms'],$result['groups']['submit_text']['p95_ms'])<30000;
+    $result['budgets_passed'] = $result['groups']['initial_read']['p95_ms']<15000 && $result['groups']['steady_read']['p95_ms']<15000 && $result['groups']['steady_read']['requests']>=1000 && max($result['groups']['submit_audio']['p95_ms'],$result['groups']['submit_video']['p95_ms'],$result['groups']['submit_text']['p95_ms'])<30000;
     $success=$result['budgets_passed'];
     File::ensureDirectoryExists($applicationRoot.'/storage/app/benchmarks');
     file_put_contents($applicationRoot.'/storage/app/benchmarks/latest.json',json_encode($result,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));

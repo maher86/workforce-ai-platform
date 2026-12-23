@@ -77,6 +77,19 @@ for(let round=0;round<3;round++) {
         ? `/employee/report-progress?ids%5B%5D=${user.report ?? 0}`
         : `/tenants/${user.tenant}/reports?range=30`));
 }
+// Keep all 100 sessions active for a measured interval, with realistic bounded
+// think time. This exercises repeated queries while background work drains.
+await phase(async user => {
+    const until = performance.now() + 30000;
+    let round = 0;
+    do {
+        await request(user, 'steady_read', user.key
+            ? (round % 2 === 0 ? '/employee' : `/employee/report-progress?ids%5B%5D=${user.report ?? 0}`)
+            : `/tenants/${user.tenant}/reports?range=30`);
+        round++;
+        await new Promise(resolve => setTimeout(resolve, 1500 + Math.floor(Math.random() * 500)));
+    } while (performance.now() < until);
+});
 await phase(async user=> {
     if (!user.key) return request(user,'export',`/tenants/${user.tenant}/reports/export`);
     const result = JSON.parse(await request(user,'receipt',`/employee/upload-receipt?key=${user.submission}`));
@@ -108,5 +121,5 @@ const groups=Object.fromEntries(Object.entries(metrics).map(([name,values])=>[na
 const total=Object.values(metrics).reduce((n,v)=>n+v.length,0);
 const elapsed=(performance.now()-started)/1000;
 const success = failures.length===0 && peak===100;
-writeFileSync(fixture.root+'/client-result.json',JSON.stringify({success,virtual_users:100,employees:95,managers:5,tenants:5,peak_inflight:peak,requests:total,seconds:Math.round(elapsed*100)/100,requests_per_second:Math.round(total/elapsed*100)/100,unexpected_requests:Object.values(groups).reduce((n,v)=>n+v.unexpected,0),scenario_failures:failures.length,groups,reports:employees.filter(u=>u.report).map(u=>({id:u.report,tenant:u.tenant,kind:u.mediaKind}))}));
+writeFileSync(fixture.root+'/client-result.json',JSON.stringify({success,virtual_users:100,employees:95,managers:5,tenants:5,steady_seconds:30,think_time_ms:[1500,1999],peak_inflight:peak,requests:total,seconds:Math.round(elapsed*100)/100,requests_per_second:Math.round(total/elapsed*100)/100,unexpected_requests:Object.values(groups).reduce((n,v)=>n+v.unexpected,0),scenario_failures:failures.length,groups,reports:employees.filter(u=>u.report).map(u=>({id:u.report,tenant:u.tenant,kind:u.mediaKind}))}));
 if(!success) process.exitCode=1;
