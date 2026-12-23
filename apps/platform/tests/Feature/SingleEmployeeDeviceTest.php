@@ -12,6 +12,7 @@ use App\Modules\Reporting\Report;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -228,5 +229,21 @@ class SingleEmployeeDeviceTest extends TestCase
         $this->withCookie('workforce_device', $grant['token'])->withCredentials()->getJson($url)->assertUnauthorized();
         $this->withHeaders($this->headers($key, 'GET', $url))->getJson($url)->assertOk()->assertJsonPath('id', $report->id);
         $this->withHeaders($this->headers($key, 'GET', '/employee/upload-receipt'))->getJson($url)->assertUnauthorized();
+    }
+
+    public function test_android_submission_preserves_created_receipt_and_idempotent_retry(): void
+    {
+        Queue::fake();
+        [, $tenant, $member, $grant, $key] = $this->android();
+        $target = '/employee/reports';
+        $payload = ['submission_key' => (string) Str::uuid(), 'text' => 'Synthetic source; quantity and completion unknown.'];
+        $this->withCookie('workforce_device', $grant['token'])->withCredentials();
+        $response = $this->withHeaders($this->headers($key, 'POST', $target))->postJson($target, $payload)->assertCreated()->assertJsonMissingPath('redirect');
+        $report = Report::query()->where('tenant_id', $tenant->id)->where('membership_id', $member->id)->sole();
+        $response->assertJsonPath('id', $report->id);
+        $this->withHeaders($this->headers($key, 'POST', $target))->postJson($target, $payload)->assertCreated()->assertJsonPath('id', $report->id);
+        $this->assertDatabaseCount('reports', 1);
+        $receipt = '/employee/upload-receipt?key='.$payload['submission_key'];
+        $this->withHeaders($this->headers($key, 'GET', $receipt))->getJson($receipt)->assertOk()->assertJsonPath('id', $report->id);
     }
 }

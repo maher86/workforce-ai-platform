@@ -25,6 +25,15 @@ final class ProductionSafety
         if (config('database.default') !== 'pgsql') {
             $unsafe[] = 'DB_CONNECTION';
         }
+        $password = (string) config('database.connections.pgsql.password');
+        $connectionUrl = config('database.connections.pgsql.url');
+        if (is_string($connectionUrl) && $connectionUrl !== '') {
+            $connection = parse_url($connectionUrl);
+            $password = is_array($connection) ? rawurldecode((string) ($connection['pass'] ?? '')) : '';
+        }
+        if (in_array(strtolower($password), ['', 'local-development-only', 'password', 'secret', 'workforce'], true)) {
+            $unsafe[] = 'DB_CREDENTIALS';
+        }
         if (config('queue.default') !== 'redis') {
             $unsafe[] = 'QUEUE_CONNECTION';
         }

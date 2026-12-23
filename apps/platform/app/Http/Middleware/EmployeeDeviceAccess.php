@@ -67,7 +67,8 @@ class EmployeeDeviceAccess
         }
 
         $response = $next($request);
-        if ($device?->binding_type === 'android' && $response->isRedirect()) {
+        // A 201 Created is not navigation, even if the HTTP library calls it a redirect.
+        if ($device?->binding_type === 'android' && $response->isRedirection() && $response->headers->has('Location')) {
             $location = (string) $response->headers->get('Location', '/employee');
             $parts = parse_url($location);
             $path = is_array($parts) ? ($parts['path'] ?? '') : '';

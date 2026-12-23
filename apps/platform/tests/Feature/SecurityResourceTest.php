@@ -62,10 +62,10 @@ class SecurityResourceTest extends TestCase
 
     public function test_production_configuration_rejects_unsafe_defaults_without_exposing_values(): void
     {
-        config(['app.url' => 'https://synthetic.example', 'app.debug' => false, 'session.secure' => true, 'session.http_only' => true, 'session.same_site' => 'lax', 'session.driver' => 'redis', 'database.default' => 'pgsql', 'queue.default' => 'redis', 'cache.default' => 'redis']);
+        config(['app.url' => 'https://synthetic.example', 'app.debug' => false, 'session.secure' => true, 'session.http_only' => true, 'session.same_site' => 'lax', 'session.driver' => 'redis', 'database.default' => 'pgsql', 'database.connections.pgsql.url' => null, 'database.connections.pgsql.password' => 'synthetic-production-config-only', 'queue.default' => 'redis', 'cache.default' => 'redis']);
         ProductionSafety::check();
         $this->assertTrue(true);
-        foreach (['app.debug' => true, 'app.url' => 'http://synthetic.example', 'session.secure' => false, 'session.http_only' => false, 'queue.default' => 'sync', 'cache.default' => 'array'] as $setting => $unsafe) {
+        foreach (['app.debug' => true, 'app.url' => 'http://synthetic.example', 'session.secure' => false, 'session.http_only' => false, 'database.connections.pgsql.password' => 'local-development-only', 'database.connections.pgsql.url' => 'postgresql://synthetic:password@localhost/workforce', 'queue.default' => 'sync', 'cache.default' => 'array'] as $setting => $unsafe) {
             $old = config($setting);
             config([$setting => $unsafe]);
             try {
