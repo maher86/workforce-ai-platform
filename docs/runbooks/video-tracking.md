@@ -18,4 +18,10 @@ The local worker is bounded to one CPU/1GiB, with no additional swap, no network
 
 ## Checks
 
+### Temporary ImageMath capability removal
+
+As of2026-12-23 the latest released Pillow is13.0.0; upstream identifies13.1.0 as the future fix for [CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9). MediaPipe imports Matplotlib, which depends on Pillow, although this service processes only normalized video frames through OpenCV/NumPy and never uses ImageMath. The isolated image physically removes `PIL/ImageMath.py` and the native `_imagingmath*.so` extension during build. Build, CI audit and every hand-model startup verify both capabilities are absent. This removes the affected native code rather than accepting an unpatched callable extension.
+
+The audit has exactly one documented CVE exception, gated by that absence check; package metadata still reports13.0.0 and all other advisories remain failures. This is not a blanket claim of zero upstream advisories or a patched upstream package. Do not use this runtime as a general-purpose Pillow service. When a patched release is published, replace/review the lock, remove this exception and capability-removal code, rebuild and rerun the real adapter/model tests. Hardening deliberately fails for an unreviewed Pillow version or a non-isolated/non-Linux environment.
+
 Run PostgreSQL application tests against guarded workforce_testing, one runner at a time. CI installs the pinned Python environment and exercises the real PHP adapter, runs Python synthetic tests, frontend viewport/timeline tests and dependency/secret checks. The 100-user HTTP benchmark runs sequentially with other database probes; an additional run overlaps a one-CPU synthetic 60-second tracking benchmark. This is not100 simultaneous CV analyses, paid-provider throughput, physical-device acceptance or a production VPS guarantee. See CI aggregate artifacts for actual timing/memory rather than extrapolating a capacity claim.

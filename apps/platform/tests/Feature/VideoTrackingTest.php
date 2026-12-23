@@ -265,4 +265,25 @@ class VideoTrackingTest extends TestCase
         $this->assertSame('pending', $report->fresh()->review_status);
         $this->assertSame('synthetic source', Storage::disk('reports')->get($media->path));
     }
+
+    public function test_adapter_bounds_output_time_and_cancellation_and_redacts_failures(): void
+    {
+        [$owner, $tenant, , $report, $media] = $this->fixture();
+        app(VideoTrackingFeature::class)->company($owner, $tenant->id, true);
+        $run = app(RequestVideoTracking::class)->execute($owner, $tenant->id, $report->id, $this->command($media));
+        $script = Storage::disk('reports')->path('synthetic-tracking-probe.php');
+        foreach (['output', 'cancel', 'timeout'] as $case) {
+            file_put_contents($script, $case === 'output' ? '<?php echo str_repeat("x", 450000);' : '<?php usleep(2000000);');
+            config(['tracking.python' => PHP_BINARY, 'tracking.script' => $script, 'tracking.timeout' => $case === 'timeout' ? 0.2 : 5]);
+            $started = microtime(true);
+            try {
+                app(PythonTrackingAnalyzer::class)->analyze($run, fn () => $case !== 'cancel');
+                $this->fail('The bounded adapter must reject '.$case);
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('tracking_unavailable', $exception->getMessage());
+                $this->assertNull($exception->getPrevious());
+            }
+            $this->assertLessThan(5, microtime(true) - $started);
+        }
+    }
 }

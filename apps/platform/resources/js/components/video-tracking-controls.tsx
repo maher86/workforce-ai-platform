@@ -128,7 +128,10 @@ export default function VideoTrackingControls({
                         aria-pressed={!!summary && state.handsOn}
                         title={t('تتبّع اليدين معًا')}
                         disabled={
-                            state.busy || state.pending || !state.feature?.ready
+                            state.busy ||
+                            state.pending ||
+                            !state.feature?.ready ||
+                            (state.readOnly && !summary)
                         }
                         className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition disabled:opacity-40 ${summary && state.handsOn ? 'border-orange-400 bg-orange-500 text-white shadow-sm' : 'border-orange-100 bg-white text-slate-700 hover:bg-orange-50'}`}
                         onClick={() => {
@@ -144,7 +147,10 @@ export default function VideoTrackingControls({
                         aria-pressed={state.selecting}
                         title={t('حدد قطعة داخل الفيديو لتتبّعها')}
                         disabled={
-                            state.busy || state.pending || !state.feature?.ready
+                            state.readOnly ||
+                            state.busy ||
+                            state.pending ||
+                            !state.feature?.ready
                         }
                         className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition disabled:opacity-40 ${state.selecting ? 'border-orange-400 bg-orange-100 text-orange-900' : 'border-orange-100 bg-white text-slate-700 hover:bg-orange-50'}`}
                         onClick={state.chooseObject}
@@ -152,7 +158,7 @@ export default function VideoTrackingControls({
                         <Crosshair size={19} />
                         {t('تحديد قطعة')}
                     </button>
-                    {summary && (
+                    {summary && !state.readOnly && (
                         <button
                             type="button"
                             disabled={state.busy || state.pending}

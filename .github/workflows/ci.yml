@@ -83,6 +83,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libegl1 libgles2 libportaudio2
           python -m venv "$RUNNER_TEMP/tracking"
           "$RUNNER_TEMP/tracking/bin/pip" install --require-hashes -r tracking/requirements.lock
+          "$RUNNER_TEMP/tracking/bin/python" tracking/harden_runtime.py --apply
           "$RUNNER_TEMP/tracking/bin/python" tracking/install_model.py "$RUNNER_TEMP/hand_landmarker.task"
           echo "WORKFORCE_TRACKING_PYTHON=$RUNNER_TEMP/tracking/bin/python" >> "$GITHUB_ENV"
           echo "WORKFORCE_TRACKING_MODEL=$RUNNER_TEMP/hand_landmarker.task" >> "$GITHUB_ENV"
@@ -171,7 +172,10 @@ jobs:
           npm audit --omit=dev --audit-level=high
           python -m venv "$RUNNER_TEMP/tracking-audit"
           "$RUNNER_TEMP/tracking-audit/bin/pip" install pip-audit
-          "$RUNNER_TEMP/tracking-audit/bin/pip-audit" --disable-pip --no-deps -r tracking/requirements.lock
+          # This single exception requires physical removal of both ImageMath modules.
+          # All other advisories still fail. See docs/runbooks/video-tracking.md.
+          "$WORKFORCE_TRACKING_PYTHON" tracking/harden_runtime.py --verify
+          "$RUNNER_TEMP/tracking-audit/bin/pip-audit" --disable-pip --no-deps -r tracking/requirements.lock --ignore-vuln CVE-2026-137940
       - name: Validate Compose
         working-directory: .
         run: docker compose config --quiet

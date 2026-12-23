@@ -40,7 +40,13 @@ export function useVideoTracking(
     useEffect(() => {
         generation.current = scope;
     }, [scope]);
-    const active = snapshot?.scope === scope ? snapshot : null;
+    const active =
+        snapshot?.scope === scope
+            ? snapshot
+            : context?.recorded
+              ? { scope, feature: context.feature, runs: context.recorded }
+              : null;
+    const readOnly = context?.recorded !== undefined;
     const feature = active?.feature ?? context?.feature;
     const enabled = !!context && !!feature?.enabled && !!feature?.available;
     const runs = enabled ? (active?.runs ?? []) : [];
@@ -91,7 +97,12 @@ export function useVideoTracking(
     }, [scope, video, context]);
 
     useEffect(() => {
-        if (!context || !context.feature.enabled || !context.feature.available)
+        if (
+            !context ||
+            context.recorded ||
+            !context.feature.enabled ||
+            !context.feature.available
+        )
             return;
         const controller = new AbortController();
         let timer = 0;
@@ -142,7 +153,15 @@ export function useVideoTracking(
     }, [scope, refresh, context]);
 
     const submit = async (kind: 'hands' | 'object') => {
-        if (!context || busy || !enabled || !feature?.ready || pending) return;
+        if (
+            !context ||
+            readOnly ||
+            busy ||
+            !enabled ||
+            !feature?.ready ||
+            pending
+        )
+            return;
         const identity = scope;
         setBusy(true);
         setError('');
@@ -190,6 +209,7 @@ export function useVideoTracking(
     };
     return {
         enabled,
+        readOnly,
         feature,
         runs,
         hands,

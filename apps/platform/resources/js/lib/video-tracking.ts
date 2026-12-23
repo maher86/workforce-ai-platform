@@ -10,6 +10,7 @@ export type TrackingContext = {
     mediaId: number;
     sourceVersion: number;
     feature: TrackingFeature;
+    recorded?: TrackingRun[];
 };
 export type Point = [number, number];
 export type Box = { x: number; y: number; w: number; h: number };

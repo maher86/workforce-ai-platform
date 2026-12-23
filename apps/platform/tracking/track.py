@@ -22,6 +22,8 @@ def hand_points(landmarks):
 
 
 def hand_detector(model):
+    from harden_runtime import verify
+    verify()
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions, vision
     from model import verify_model

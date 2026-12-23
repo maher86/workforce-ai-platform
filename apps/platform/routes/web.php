@@ -7,6 +7,7 @@ use App\Http\Controllers\ManagerOverviewController;
 use App\Http\Controllers\ManagerReportController;
 use App\Http\Controllers\PlatformController;
 use App\Http\Controllers\ServiceFactsController;
+use App\Http\Controllers\TrackingDemoController;
 use App\Http\Controllers\UiLocaleController;
 use App\Http\Controllers\VideoTrackingController;
 use App\Http\Controllers\WorkforceController;
@@ -15,6 +16,8 @@ use App\Http\Middleware\PlatformAdministrator;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+Route::get('demo/tracking', [TrackingDemoController::class, 'show']);
+Route::get('demo/tracking/video', [TrackingDemoController::class, 'video']);
 Route::post('locale', [UiLocaleController::class, 'update'])->middleware('throttle:20,1');
 
 Route::middleware(['auth', 'verified', PlatformAdministrator::class, 'password.confirm:password.confirm,600'])->prefix('platform')->group(function () {
