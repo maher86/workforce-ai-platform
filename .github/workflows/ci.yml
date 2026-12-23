@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, 'codex/**']
   push:
     branches: [dev, main]
 permissions:
@@ -12,14 +12,14 @@ concurrency:
 jobs:
   checks:
     name: Application checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/platform
     services:
       postgres:
-        image: postgres:17-bookworm
+        image: public.ecr.aws/docker/library/postgres:17-bookworm
         env:
           POSTGRES_DB: workforce_testing
           POSTGRES_USER: workforce
@@ -29,7 +29,7 @@ jobs:
           --health-cmd "pg_isready -U workforce -d workforce_testing"
           --health-interval 5s --health-timeout 5s --health-retries 15
       redis:
-        image: redis:7.4-alpine
+        image: public.ecr.aws/docker/library/redis:7.4-alpine
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -65,6 +65,13 @@ jobs:
           cache-dependency-path: apps/platform/package-lock.json
       - name: Prepare environment
         run: cp .env.example .env
+      - name: Install media decoders
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
       - name: Install locked PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Generate local application key
@@ -77,10 +84,65 @@ jobs:
         run: npm run build
       - name: Frontend format and lint
         run: npm run check
+      - name: Voice recorder regression tests
+        run: npm run test:voice
       - name: Frontend types
         run: npm run types:check
       - name: Backend formatting, analysis and PostgreSQL tests
         run: composer test
+      - name: Synthetic 50-employee queue probe
+        env:
+          APP_ENV: testing
+          DB_DATABASE: workforce_testing
+          DB_URL: ''
+          REDIS_DB: '3'
+          REDIS_CACHE_DB: '4'
+          REDIS_URL: ''
+          REDIS_PREFIX: capacity_${{ github.run_id }}_${{ github.run_attempt }}_
+          CACHE_STORE: redis
+          QUEUE_CONNECTION: redis
+          MAIL_MAILER: array
+          WORKFORCE_AI_PROVIDER: demo
+          WORKFORCE_REPORT_ANALYSIS: text
+          OPENAI_API_KEY: ''
+          BCRYPT_ROUNDS: '4'
+        run: php ../../scripts/verify-capacity.php
+      - name: Concurrent employee device activation and transfer
+        env:
+          WORKFORCE_AI_PROVIDER: demo
+          OPENAI_API_KEY: ''
+          BCRYPT_ROUNDS: '4'
+        run: php ../../scripts/verify-device-binding.php
+      - name: Synthetic 100-user authenticated HTTP benchmark
+        env:
+          WORKFORCE_HTTP_LOAD: '1'
+          APP_ENV: testing
+          DB_DATABASE: workforce_testing
+          DB_URL: ''
+          REDIS_DB: '3'
+          REDIS_CACHE_DB: '4'
+          REDIS_URL: ''
+          CACHE_STORE: redis
+          QUEUE_CONNECTION: redis
+          SESSION_DRIVER: redis
+          WORKFORCE_AI_PROVIDER: demo
+          OPENAI_API_KEY: ''
+        run: |
+          node --check ../../scripts/load-client.mjs
+          for script in ../../scripts/load-*.php ../../scripts/verify-http-load.php; do php -l "$script"; done
+          for cycle in 1 2 3; do
+            echo "Synthetic 100-user cycle $cycle of 3"
+            php ../../scripts/verify-http-load.php
+            cp storage/app/benchmarks/latest.json "storage/app/benchmarks/cycle-$cycle.json"
+          done
+      - name: Sanitized HTTP benchmark result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: http-load-100-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/platform/storage/app/benchmarks/*.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Dependency audits
         run: |
           composer audit --locked
@@ -104,4 +166,4 @@ jobs:
           -e GIT_CONFIG_KEY_0=safe.directory
           -e GIT_CONFIG_VALUE_0=/repo
           -v "$PWD:/repo:ro"
-          zricethezav/gitleaks:v8.24.3 git /repo --redact --no-banner
+          ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner
