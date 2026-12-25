@@ -60,9 +60,14 @@ jobs:
           [[ $head == "$SOURCE_SHA" ]]
           passed=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SOURCE_SHA&branch=$branch&event=push&status=success&per_page=100" --jq '.workflow_runs | length')
           (( passed > 0 ))
+          # Never publish the old foundation as the current application.
+          for prerequisite in apps/platform/app/Modules/Identity/ProductionSafety.php apps/platform/app/Modules/Media/VideoTrackingFeature.php; do
+            gh api "repos/$REPOSITORY/contents/$prerequisite?ref=$SOURCE_SHA" --silent || { echo 'Integrate the reviewed application prerequisites before delivery.' >&2; exit 1; }
+          done
           if [[ $TARGET == production ]]; then
             [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-            if gh api "repos/$REPOSITORY/git/ref/tags/$VERSION" >/dev/null 2>&1; then echo 'Version already exists.' >&2; exit 1; fi
+            existing=$(gh api "repos/$REPOSITORY/git/matching-refs/tags/$VERSION" --jq "[.[] | select(.ref == \"refs/tags/$VERSION\")] | length")
+            (( existing == 0 )) || { echo 'Version already exists.' >&2; exit 1; }
           else VERSION=dev-$SOURCE_SHA; fi
           {
             echo "sha=$SOURCE_SHA"

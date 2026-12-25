@@ -116,8 +116,8 @@ jobs:
           persist-credentials: false
       - name: Shell validation
         run: |
-          bash -n scripts/*vps.sh scripts/delivery-ci.sh
-          shellcheck scripts/*vps.sh scripts/delivery-ci.sh
+          for script in scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-image.sh; do bash -n "$script"; done
+          shellcheck scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-image.sh
       - name: Workflow validation
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
       - name: Deployment failure and isolation regressions

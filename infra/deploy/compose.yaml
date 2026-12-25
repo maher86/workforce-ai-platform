@@ -5,12 +5,14 @@ x-app: &app
   volumes: [storage:/var/www/html/storage]
   restart: unless-stopped
   init: true
+  networks: [back]
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
   logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
 services:
   app:
     <<: *app
+    networks: [front, back]
     cpus: 2.0
     mem_limit: 2g
     depends_on:
@@ -18,6 +20,7 @@ services:
       redis: {condition: service_healthy}
   web:
     image: ${WEB_IMAGE:?Immutable web digest required}
+    networks: [front]
     ports: ['127.0.0.1:${HTTP_PORT:?Loopback port required}:8080']
     depends_on: [app]
     restart: unless-stopped
@@ -45,6 +48,7 @@ services:
   tracking-worker:
     image: ${TRACKING_IMAGE:-workforce-tracking-disabled:local}
     profiles: [tracking]
+    networks: [back]
     env_file: [./tracking.env]
     environment: {OPENAI_API_KEY: '', LOG_CHANNEL: stderr, HOME: /tmp, MPLCONFIGDIR: /tmp/tracking-mpl}
     command: [php, artisan, 'tracking:work']
@@ -63,6 +67,7 @@ services:
     stop_grace_period: 95s
   postgres:
     image: postgres:17-bookworm
+    networks: [back]
     mem_limit: 2g
     env_file: [./database.env]
     volumes: [postgres:/var/lib/postgresql/data]
@@ -74,6 +79,7 @@ services:
       retries: 20
   redis:
     image: redis:7.4-alpine
+    networks: [back]
     mem_limit: 768m
     command: [redis-server, '--appendonly', 'yes', '--maxmemory-policy', noeviction, '--maxmemory', 512mb]
     volumes: [redis:/data]
@@ -87,3 +93,7 @@ volumes:
   storage:
   postgres:
   redis:
+
+networks:
+  front:
+  back:
