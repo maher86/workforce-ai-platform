@@ -41,3 +41,8 @@ apps/platform/public/storage/**
 
 !apps/platform/pnpm-workspace.yaml
 !apps/platform/.npmrc
+
+**/*.env
+**/*.env.*
+**/*.dump
+**/*.sql.gz

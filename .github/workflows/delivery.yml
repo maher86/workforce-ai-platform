@@ -115,6 +115,8 @@ jobs:
     steps:
       - name: Deploy pinned images through verified SSH
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
           TARGET: ${{ needs.validate.outputs.target }}
           SOURCE_SHA: ${{ needs.validate.outputs.sha }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
@@ -134,6 +136,9 @@ jobs:
           [[ $DEPLOY_HOST =~ ^[a-zA-Z0-9.-]+$ && $DEPLOY_USER =~ ^[a-z_][a-z0-9_-]*$ && $DEPLOY_PORT =~ ^[0-9]{1,5}$ ]]
           for kind in APP WEB; do var=${kind}_IMAGE; [[ ${!var} =~ ^ghcr\.io/maher86/workforce-ai-platform-(app|web)@sha256:[a-f0-9]{64}$ ]]; done
           [[ $TRACKING_IMAGE == none || $TRACKING_IMAGE =~ ^ghcr\.io/maher86/workforce-ai-platform-tracking@sha256:[a-f0-9]{64}$ ]]
+          branch=dev; [[ $TARGET != production ]] || branch=main
+          head=$(gh api "repos/$REPOSITORY/branches/$branch" --jq .commit.sha)
+          [[ $head == "$SOURCE_SHA" ]] || { echo 'Source changed while waiting for approval; rerun delivery.' >&2; exit 1; }
           umask 077
           key=$(mktemp); hosts=$(mktemp)
           trap 'rm -f "$key" "$hosts"' EXIT

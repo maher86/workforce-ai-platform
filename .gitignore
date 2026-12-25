@@ -12,3 +12,11 @@ playwright-report/
 test-results/
 .DS_Store
 Thumbs.db
+
+# Deployment secrets and generated backup/release metadata
+*.env
+*.env.*
+!*.env.example
+*.dump
+*.sql.gz
+/release-manifest.txt

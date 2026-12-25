@@ -22,7 +22,14 @@ for file in apps/platform/.env.delivery-probe apps/platform/storage/app/private/
 done
 docker build --file infra/deploy/Dockerfile --target app --build-arg SOURCE_REVISION=0000000000000000000000000000000000000080 --tag "$app" .
 docker build --file infra/deploy/Dockerfile --target web --build-arg SOURCE_REVISION=0000000000000000000000000000000000000080 --tag "$web" .
-docker run --rm --entrypoint sh "$app" -c 'test ! -e .env.delivery-probe && test ! -e storage/app/private/delivery-probe && test ! -e public/downloads/delivery-probe && test ! -e node_modules && ! command -v node && ! command -v composer'
+docker run --rm --entrypoint sh "$app" -c '
+for file in .env.delivery-probe storage/app/private/delivery-probe public/downloads/delivery-probe node_modules; do
+ if test -e "$file"; then echo "Unexpected runtime build artifact: $file" >&2; exit 1; fi
+done
+for tool in node composer; do
+ if command -v "$tool"; then echo "Unexpected runtime build tool: $tool" >&2; exit 1; fi
+done
+'
 if docker run --rm -e APP_ENV=local "$app" php -r 'exit(0);'; then echo 'Unsafe environment was accepted.' >&2; exit 1; fi
 docker network create "$network" >/dev/null
 docker run -d --name "$app_container" --network "$network" --network-alias app \

@@ -31,6 +31,7 @@ set -a
 # shellcheck source=/dev/null
 source "$dir/stack.env"
 set +a
+unset APP_IMAGE WEB_IMAGE TRACKING_IMAGE SOURCE_REVISION RELEASE_VERSION COMPOSE_PROFILES
 [[ ${PUBLIC_URL:-} =~ ^https://[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] || fail 'A stable HTTPS hostname is required.'
 if [[ ! ${HTTP_PORT:-} =~ ^[0-9]{4,5}$ ]] || (( HTTP_PORT < 1024 || HTTP_PORT > 65535 )); then fail 'Invalid loopback port.'; fi
 grep -Fxq "APP_URL=$PUBLIC_URL" "$dir/runtime.env" || fail 'Public URL does not match application origin.'
