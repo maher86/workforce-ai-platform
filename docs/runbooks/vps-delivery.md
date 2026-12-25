@@ -12,7 +12,7 @@ Use ONE repository, not submodules or a repository per version:
 - `vMAJOR.MINOR.PATCH`: immutable GitHub Release/tag recorded only after successful production health checks. A failed release is not tagged as successfully deployed. Source SHA and registry digests are retained separately.
 - Hotfixes must return to `dev`. Do not maintain independent diverging application repositories.
 
-The current local feature branch and PR77/79 contain application features NOT yet integrated into the old dev/main. Merge/reconcile/retest those through their own reviewed PRs before releasing the current product. This infrastructure PR deliberately branches from dev and does not silently integrate their source or change the running laptop checkout.
+Before each release, integrate the approved application and infrastructure changes into dev and run the complete application, Android, security and production checks. Issue82 consolidates the reviewed application/delivery sources through protected promotion. The workflow also checks source prerequisites, so an infrastructure-only tree cannot be published as the full application. Local runtime checkouts and private configuration remain separate from repository promotion.
 
 ## GitHub setup
 
