@@ -6,6 +6,7 @@ apps/platform/*
 !apps/platform/app/**
 !apps/platform/bootstrap/**
 !apps/platform/config/**
+!apps/platform/lang/**
 !apps/platform/database/**
 !apps/platform/resources/**
 !apps/platform/routes/**
