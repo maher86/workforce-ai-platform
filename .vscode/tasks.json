@@ -1,0 +1,8 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {"label": "Workforce: local checks", "type": "shell", "command": "pwsh", "args": ["-File", "scripts/dev.ps1", "Check"], "problemMatcher": [], "group": "test"},
+    {"label": "Workforce: open pull request", "type": "shell", "command": "gh", "args": ["pr", "view", "--web"], "problemMatcher": []},
+    {"label": "Workforce: view CI", "type": "shell", "command": "gh", "args": ["run", "list", "--limit", "10"], "problemMatcher": []}
+  ]
+}

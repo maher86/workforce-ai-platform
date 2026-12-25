@@ -104,4 +104,23 @@ jobs:
           -e GIT_CONFIG_KEY_0=safe.directory
           -e GIT_CONFIG_VALUE_0=/repo
           -v "$PWD:/repo:ro"
-          zricethezav/gitleaks:v8.24.3 git /repo --redact --no-banner
+          ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner
+
+  delivery:
+    name: Production delivery checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Shell validation
+        run: |
+          bash -n scripts/*vps.sh scripts/delivery-ci.sh
+          shellcheck scripts/*vps.sh scripts/delivery-ci.sh
+      - name: Workflow validation
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
+      - name: Deployment failure and isolation regressions
+        run: sudo python3 -m unittest discover -s tests/deployment -v
+      - name: Build and probe production image without credentials
+        run: bash scripts/verify-production-image.sh

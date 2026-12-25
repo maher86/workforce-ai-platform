@@ -1,0 +1,153 @@
+name: VPS delivery
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [dev]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'staging must run on dev; production must run on main'
+        type: choice
+        options: [staging, production]
+        required: true
+      version:
+        description: 'Production: vMAJOR.MINOR.PATCH; staging: leave empty'
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: delivery-${{ github.event_name == 'workflow_run' && 'staging' || inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       vars.STAGING_AUTODEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      target: ${{ steps.source.outputs.target }}
+      version: ${{ steps.source.outputs.version }}
+    steps:
+      - name: Validate branch, exact source CI and release version
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DISPATCH_SHA: ${{ github.sha }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET: ${{ inputs.environment }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ $EVENT == workflow_run ]]; then TARGET=staging; SOURCE_SHA=$RUN_SHA; else SOURCE_SHA=$DISPATCH_SHA; fi
+          [[ $TARGET =~ ^(staging|production)$ && $SOURCE_SHA =~ ^[a-f0-9]{40}$ ]]
+          branch=dev; [[ $TARGET != production ]] || branch=main
+          if [[ $EVENT == workflow_dispatch ]]; then [[ $REF == refs/heads/$branch ]]; fi
+          # Refuse superseded builds; later pushes must get their own CI.
+          head=$(gh api "repos/$REPOSITORY/branches/$branch" --jq .commit.sha)
+          [[ $head == "$SOURCE_SHA" ]]
+          passed=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SOURCE_SHA&branch=$branch&event=push&status=success&per_page=100" --jq '.workflow_runs | length')
+          (( passed > 0 ))
+          if [[ $TARGET == production ]]; then
+            [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            if gh api "repos/$REPOSITORY/git/ref/tags/$VERSION" >/dev/null 2>&1; then echo 'Version already exists.' >&2; exit 1; fi
+          else VERSION=dev-$SOURCE_SHA; fi
+          {
+            echo "sha=$SOURCE_SHA"
+            echo "target=$TARGET"
+            echo "version=$VERSION"
+          } >> "$GITHUB_OUTPUT"
+  build:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      app_image: ${{ steps.images.outputs.app_image }}
+      web_image: ${{ steps.images.outputs.web_image }}
+      tracking_image: ${{ steps.images.outputs.tracking_image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          persist-credentials: false
+      - name: Registry login
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish immutable images
+        id: images
+        env:
+          SOURCE_SHA: ${{ needs.validate.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: bash scripts/delivery-ci.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-${{ needs.validate.outputs.version }}
+          path: release-manifest.txt
+          retention-days: 90
+  deploy:
+    needs: [validate, build]
+    if: vars.VPS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Secrets are scoped to the selected protected GitHub Environment.
+    environment: ${{ needs.validate.outputs.target }}
+    steps:
+      - name: Deploy pinned images through verified SSH
+        env:
+          TARGET: ${{ needs.validate.outputs.target }}
+          SOURCE_SHA: ${{ needs.validate.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+          APP_IMAGE: ${{ needs.build.outputs.app_image }}
+          WEB_IMAGE: ${{ needs.build.outputs.web_image }}
+          TRACKING_IMAGE: ${{ needs.build.outputs.tracking_image }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ $TARGET =~ ^(staging|production)$ && $SOURCE_SHA =~ ^[a-f0-9]{40}$ ]]
+          [[ $RELEASE_VERSION =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|dev-[a-f0-9]{40})$ ]]
+          [[ $DEPLOY_HOST =~ ^[a-zA-Z0-9.-]+$ && $DEPLOY_USER =~ ^[a-z_][a-z0-9_-]*$ && $DEPLOY_PORT =~ ^[0-9]{1,5}$ ]]
+          for kind in APP WEB; do var=${kind}_IMAGE; [[ ${!var} =~ ^ghcr\.io/maher86/workforce-ai-platform-(app|web)@sha256:[a-f0-9]{64}$ ]]; done
+          [[ $TRACKING_IMAGE == none || $TRACKING_IMAGE =~ ^ghcr\.io/maher86/workforce-ai-platform-tracking@sha256:[a-f0-9]{64}$ ]]
+          umask 077
+          key=$(mktemp); hosts=$(mktemp)
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$hosts"
+          ssh -T -i "$key" -p "$DEPLOY_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$hosts" \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n /usr/local/sbin/workforce-deploy '$TARGET' '$SOURCE_SHA' '$APP_IMAGE' '$WEB_IMAGE' '$TRACKING_IMAGE' '$RELEASE_VERSION' 'deploy'"
+  release:
+    needs: [validate, deploy]
+    if: needs.validate.outputs.target == 'production' && needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Record successfully deployed semantic version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          SOURCE_SHA: ${{ needs.validate.outputs.sha }}
+        run: gh release create "$VERSION" --target "$SOURCE_SHA" --title "$VERSION" --generate-notes
