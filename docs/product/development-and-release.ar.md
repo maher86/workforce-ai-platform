@@ -23,6 +23,8 @@ git push -u origin HEAD
 gh pr create --base dev --draft
 ```
 
+يمكنك بعد تجهيز السيرفر واكتمال دمج ملفات المسار إلى main، استخدام Terminal > Run Task ثم Workforce: deploy staging أو Workforce: request production release. المهمة الثانية تطلب رقم النسخة؛ لا تتجاوز فحوصات main أو موافقة بيئة GitHub. لا تشغّلها قبل تجهيز البيئة.
+
 إضافتا GitHub Pull Requests وGitHub Actions مقترحتان في مساحة العمل. تعرضان طلبات الدمج والفحوصات من VS Code. لا يوجد أمر يرفع ملفات الإنتاج مباشرة من اللابتوب.
 
 ## الاختبار والإصدار
