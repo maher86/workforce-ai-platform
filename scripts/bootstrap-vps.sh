@@ -8,6 +8,7 @@ root=/opt/workforce/$1
 [[ ! -e $root ]] || { echo 'Environment already exists; refusing to overwrite it.' >&2; exit 1; }
 command -v docker >/dev/null; docker compose version >/dev/null
 install -d -m 700 "$root" "$root/releases"
+install -d -m 755 "$root/downloads"
 install -m 600 "$repo/infra/deploy/compose.yaml" "$root/compose.yaml"
 for file in runtime database stack; do install -m 600 "$repo/infra/deploy/$file.env.example" "$root/$file.env"; done
 if [[ $1 == staging ]]; then sed -i 's/HTTP_PORT=18080/HTTP_PORT=18081/' "$root/stack.env"; fi

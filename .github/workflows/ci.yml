@@ -84,7 +84,7 @@ jobs:
       - name: Dependency audits
         run: |
           composer audit --locked
-          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
       - name: Validate Compose
         working-directory: .
         run: docker compose config --quiet
@@ -116,11 +116,13 @@ jobs:
           persist-credentials: false
       - name: Shell validation
         run: |
-          for script in scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-image.sh; do bash -n "$script"; done
-          shellcheck scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-image.sh
+          for script in scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-*.sh; do bash -n "$script"; done
+          shellcheck scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-*.sh
       - name: Workflow validation
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
       - name: Deployment failure and isolation regressions
         run: sudo python3 -m unittest discover -s tests/deployment -v
+      - name: Validate standalone production Compose
+        run: bash scripts/verify-production-compose.sh
       - name: Build and probe production image without credentials
         run: bash scripts/verify-production-image.sh

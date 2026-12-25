@@ -20,6 +20,7 @@ services:
       redis: {condition: service_healthy}
   web:
     image: ${WEB_IMAGE:?Immutable web digest required}
+    volumes: [./downloads:/var/www/downloads:ro]
     networks: [front]
     ports: ['127.0.0.1:${HTTP_PORT:?Loopback port required}:8080']
     depends_on: [app]
