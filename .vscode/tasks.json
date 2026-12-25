@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {"label": "Workforce: local checks", "type": "process", "command": "pwsh", "args": ["-File", "scripts/dev.ps1", "Check"], "problemMatcher": [], "group": "test"},
+    {"label": "Workforce: open pull request", "type": "process", "command": "gh", "args": ["pr", "view", "--web"], "problemMatcher": []},
+    {"label": "Workforce: view CI", "type": "process", "command": "gh", "args": ["run", "list", "--limit", "10"], "problemMatcher": []},
+    {"label": "Workforce: deploy staging", "type": "process", "command": "gh", "args": ["workflow", "run", "delivery.yml", "--ref", "dev", "-f", "environment=staging"], "problemMatcher": []},
+    {"label": "Workforce: request production release", "type": "process", "command": "gh", "args": ["workflow", "run", "delivery.yml", "--ref", "main", "-f", "environment=production", "-f", "version=${input:releaseVersion}"], "problemMatcher": []}
+  ],
+  "inputs": [
+    {"id": "releaseVersion", "type": "promptString", "description": "New version such as v1.0.0. Production still requires successful main CI and GitHub Environment approval."}
+  ]
+}
