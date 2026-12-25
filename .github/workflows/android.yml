@@ -49,10 +49,12 @@ jobs:
           test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD" && test -n "$KEY_ALIAS"
           umask 077
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/workforce-pilot.p12"
-          echo "WORKFORCE_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/workforce-pilot.p12" >> "$GITHUB_ENV"
-          echo "WORKFORCE_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "WORKFORCE_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "WORKFORCE_ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          {
+            echo "WORKFORCE_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/workforce-pilot.p12"
+            echo "WORKFORCE_ANDROID_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "WORKFORCE_ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "WORKFORCE_ANDROID_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
       - name: Unit tests, Android lint and debug APK
         run: |
           chmod +x android/gradlew
