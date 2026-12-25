@@ -7,6 +7,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 [[ $# == 7 ]] || fail 'Expected environment, commit, app digest, web digest, tracking digest/none, version, intent.'
 target=$1; revision=$2; app_image=$3; web_image=$4; tracking_image=$5; version=$6; intent=$7
 [[ $target =~ ^(staging|production)$ && $revision =~ ^[a-f0-9]{40}$ ]] || fail 'Invalid environment or revision.'
+[[ -z ${SUDO_USER:-} || $SUDO_USER == "workforce-$target" ]] || fail 'Deployment account cannot cross environment boundaries.'
 for pair in "app:$app_image" "web:$web_image"; do
  kind=${pair%%:*}; image=${pair#*:}
  [[ $image =~ ^ghcr\.io/maher86/workforce-ai-platform-${kind}@sha256:[a-f0-9]{64}$ ]] || fail 'Invalid immutable image.'

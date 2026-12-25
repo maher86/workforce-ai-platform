@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 [[ $EUID == 0 && $# == 2 && $1 =~ ^(staging|production)$ && $2 =~ ^[a-f0-9]{40}$ ]] || exit 1
+[[ -z ${SUDO_USER:-} || $SUDO_USER == "workforce-$1" ]] || exit 1
 root=${WORKFORCE_DEPLOY_ROOT:-/opt/workforce}
 file=$root/$1/previous.env
 [[ -f $file && ! -L $file && $(stat -c %u "$file") == 0 ]] || exit 1

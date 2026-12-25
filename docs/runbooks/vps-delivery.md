@@ -23,12 +23,12 @@ Create Environments `staging` and `production`. Production permits only main and
 | Secret | Value |
 | --- | --- |
 | DEPLOY_HOST | Server hostname or IPv4 |
-| DEPLOY_USER | Dedicated host deployment user |
+| DEPLOY_USER | workforce-staging or workforce-production, matching the Environment |
 | DEPLOY_PORT | SSH port, normally22 |
 | DEPLOY_SSH_KEY | Separate environment-scoped private key |
 | DEPLOY_KNOWN_HOSTS | Exact server public host key entry, verified through provider console/out-of-band fingerprint; include `[host]:port` for nonstandard ports |
 
-Do not use ssh-keyscan output as an automatic trust decision or turn off host-key checks. Do not reuse the Android signing key. The host deploy account can invoke narrowly named root deployment wrappers and effectively controls deployed code; restrict its key, sudo policy and repository write access accordingly. Root runtime/provider/backup credentials remain on the host, not GitHub. Never run production credentials on PR code or use pull_request_target to execute checkout scripts.
+Do not use ssh-keyscan output as an automatic trust decision or turn off host-key checks. Do not reuse the Android signing key. Bootstrap creates separate workforce-staging/workforce-production Unix users and environment-specific sudoers rules; wrappers also validate SUDO_USER against their target. Neither user may belong to the docker/sudo/wheel groups. The host deploy account can invoke only its environment deployment wrappers and effectively controls that environment code; restrict its key and repository write access accordingly. Root runtime/provider/backup credentials remain on the host, not GitHub. Never run production credentials on PR code or use pull_request_target to execute checkout scripts.
 
 Repository variables start disabled:
 

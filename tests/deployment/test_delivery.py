@@ -49,6 +49,8 @@ if "-r" in args and os.environ.get("NONEMPTY_DATABASE")=="1": sys.exit(1)
         self.private("compose.yaml", "services: {}\n")
         self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", WORKFORCE_DEPLOY_ROOT=str(self.root), COMMAND_LOG=str(self.log), SOURCE_SHA=SHA)
 
+        self.env.pop("SUDO_USER", None)
+
     def tearDown(self):
         self.temp.cleanup()
 
@@ -78,6 +80,10 @@ if "-r" in args and os.environ.get("NONEMPTY_DATABASE")=="1": sys.exit(1)
         self.assertEqual(marker.read_text(), "independent environment")
         self.assertFalse(any("down" in cmd for cmd in self.commands()))
         self.assertFalse(any("key:generate" in cmd for cmd in self.commands()))
+
+    def test_staging_ssh_account_cannot_deploy_production(self):
+        self.assertNotEqual(self.run_deploy(SUDO_USER="workforce-staging").returncode, 0)
+        self.assertEqual(self.commands(), [])
 
     def test_mutable_image_refused_before_docker(self):
         self.assertNotEqual(self.run_deploy(app="ghcr.io/maher86/workforce-ai-platform-app:latest").returncode, 0)
