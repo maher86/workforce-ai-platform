@@ -43,15 +43,17 @@ docker run -d --name "$web_container" --network "$network" -p 127.0.0.1::8080 "$
 port=$(docker port "$web_container" 8080/tcp | cut -d: -f2)
 healthy=0
 for _attempt in {1..30}; do
- if curl --fail --silent --max-time 3 "http://127.0.0.1:$port/up" -o /dev/null; then healthy=1; break; fi
+ if curl --fail --silent --max-time 3 -H "Host: app.synthetic.test" "http://127.0.0.1:$port/up" -o /dev/null; then healthy=1; break; fi
  sleep 1
 done
 if [[ $healthy != 1 ]]; then docker logs "$app_container"; docker logs "$web_container"; exit 1; fi
 for path in /.env /storage/private/reports/synthetic /downloads/synthetic /anything.php; do
- status=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path")
+ status=$(curl --silent --max-time 5 -H "Host: app.synthetic.test" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path")
  [[ $status == 403 || $status == 404 ]] || { echo 'Private path was not denied.' >&2; exit 1; }
 done
-echo 'Production FPM/Nginx health, unsafe-config rejection and private-path/context checks passed.'
+status=$(curl --silent --max-time 5 -H "Host: unexpected.synthetic.test" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/up")
+[[ $status == 400 ]] || { echo 'Unexpected Host was not rejected.' >&2; exit 1; }
+echo 'Production FPM/Nginx health, trusted Host, unsafe-config rejection and private-path/context checks passed.'
 
 if [[ -f apps/platform/tracking/requirements.lock ]]; then
  tracking=$network:tracking
