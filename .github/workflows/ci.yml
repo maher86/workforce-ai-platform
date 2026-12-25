@@ -169,7 +169,7 @@ jobs:
       - name: Dependency audits
         run: |
           composer audit --locked
-          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
           python -m venv "$RUNNER_TEMP/tracking-audit"
           "$RUNNER_TEMP/tracking-audit/bin/pip" install pip-audit
           # This single exception requires physical removal of both ImageMath modules.
@@ -196,3 +196,24 @@ jobs:
           -e GIT_CONFIG_VALUE_0=/repo
           -v "$PWD:/repo:ro"
           ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner
+
+  delivery:
+    name: Production delivery checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Shell validation
+        run: |
+          for script in scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-*.sh; do bash -n "$script"; done
+          shellcheck scripts/*vps.sh scripts/delivery-ci.sh scripts/verify-production-*.sh
+      - name: Workflow validation
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
+      - name: Deployment failure and isolation regressions
+        run: sudo python3 -m unittest discover -s tests/deployment -v
+      - name: Validate standalone production Compose
+        run: bash scripts/verify-production-compose.sh
+      - name: Build and probe production image without credentials
+        run: bash scripts/verify-production-image.sh

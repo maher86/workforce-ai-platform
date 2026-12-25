@@ -29,3 +29,11 @@ Thumbs.db
 apps/platform/tracking/.venv/
 apps/platform/tracking/__pycache__/
 apps/platform/tracking/models/
+
+# Deployment secrets and generated backup/release metadata
+*.env
+*.env.*
+!*.env.example
+*.dump
+*.sql.gz
+/release-manifest.txt

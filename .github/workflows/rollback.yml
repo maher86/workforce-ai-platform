@@ -1,0 +1,61 @@
+name: VPS rollback
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        required: true
+      previous_sha:
+        description: 'Exact SHA from previous successful server release'
+        type: string
+        required: true
+      schema_compatible:
+        description: 'I checked old code compatibility with the current database; no database downgrade is performed'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: delivery-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require configured delivery and explicit schema acknowledgement
+        env:
+          VPS_ENABLED: ${{ vars.VPS_DEPLOY_ENABLED }}
+          COMPATIBLE: ${{ inputs.schema_compatible }}
+        run: |
+          [[ $VPS_ENABLED == true && $COMPATIBLE == true ]] || { echo 'Rollback is disabled or schema compatibility was not acknowledged.' >&2; exit 1; }
+  rollback:
+    needs: guard
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Restore only the recorded previous image release
+        env:
+          TARGET: ${{ inputs.environment }}
+          REF: ${{ github.ref }}
+          PREVIOUS_SHA: ${{ inputs.previous_sha }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          branch=dev; [[ $TARGET != production ]] || branch=main
+          [[ $REF == refs/heads/$branch && $PREVIOUS_SHA =~ ^[a-f0-9]{40}$ ]]
+          [[ $DEPLOY_HOST =~ ^[a-zA-Z0-9.-]+$ && $DEPLOY_USER =~ ^[a-z_][a-z0-9_-]*$ && $DEPLOY_PORT =~ ^[0-9]{1,5}$ ]]
+          umask 077
+          key=$(mktemp); hosts=$(mktemp)
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$hosts"
+          ssh -T -i "$key" -p "$DEPLOY_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$hosts" \
+            "$DEPLOY_USER@$DEPLOY_HOST" "sudo -n /usr/local/sbin/workforce-rollback '$TARGET' '$PREVIOUS_SHA'"

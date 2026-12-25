@@ -1,0 +1,8 @@
+# Host-level Caddy owns ports 80/443 and terminates TLS.
+# Replace hostnames and enable the second site only if staging is provisioned.
+app.example.com {
+    reverse_proxy 127.0.0.1:18080
+}
+# staging.example.com {
+#     reverse_proxy 127.0.0.1:18081
+# }
