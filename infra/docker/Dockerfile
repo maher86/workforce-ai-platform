@@ -1,6 +1,6 @@
 FROM composer:2 AS composer
 FROM node:22-bookworm-slim AS node
-FROM php:8.4-cli-bookworm AS development
+FROM php:8.6-cli-bookworm AS development
 RUN apt-get update && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev libicu-dev \
     && docker-php-ext-install -j4 pdo_pgsql intl zip bcmath pcntl \
     && rm -rf /var/lib/apt/lists/*
