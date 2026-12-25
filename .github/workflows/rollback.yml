@@ -21,8 +21,17 @@ concurrency:
   group: delivery-${{ inputs.environment }}
   cancel-in-progress: false
 jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require configured delivery and explicit schema acknowledgement
+        env:
+          VPS_ENABLED: ${{ vars.VPS_DEPLOY_ENABLED }}
+          COMPATIBLE: ${{ inputs.schema_compatible }}
+        run: |
+          [[ $VPS_ENABLED == true && $COMPATIBLE == true ]] || { echo 'Rollback is disabled or schema compatibility was not acknowledged.' >&2; exit 1; }
   rollback:
-    if: inputs.schema_compatible && vars.VPS_DEPLOY_ENABLED == 'true'
+    needs: guard
     environment: ${{ inputs.environment }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15

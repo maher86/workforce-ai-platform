@@ -42,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          VPS_ENABLED: ${{ vars.VPS_DEPLOY_ENABLED }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           DISPATCH_SHA: ${{ github.sha }}
@@ -51,6 +52,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          [[ $VPS_ENABLED == true ]] || { echo 'VPS delivery is disabled until the server and protected credentials are provisioned.' >&2; exit 1; }
           if [[ $EVENT == workflow_run ]]; then TARGET=staging; SOURCE_SHA=$RUN_SHA; else SOURCE_SHA=$DISPATCH_SHA; fi
           [[ $TARGET =~ ^(staging|production)$ && $SOURCE_SHA =~ ^[a-f0-9]{40}$ ]]
           branch=dev; [[ $TARGET != production ]] || branch=main
@@ -147,6 +149,7 @@ jobs:
           ssh -T -i "$key" -p "$DEPLOY_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$hosts" \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "sudo -n /usr/local/sbin/workforce-deploy '$TARGET' '$SOURCE_SHA' '$APP_IMAGE' '$WEB_IMAGE' '$TRACKING_IMAGE' '$RELEASE_VERSION' 'deploy'"
+          printf 'Healthy deployment: %s / %s / %s\n' "$TARGET" "$RELEASE_VERSION" "$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
   release:
     needs: [validate, deploy]
     if: needs.validate.outputs.target == 'production' && needs.deploy.result == 'success'
