@@ -25,14 +25,20 @@ class PrepareReportVideo
         if ($existing->isNotEmpty()) {
             return new StageResult(['assets' => $existing->pluck('id')->all()], 'ffmpeg-video-v1', [], 'local');
         }
-        $disk = Storage::disk('reports');
+        $scratch = new MediaScratch;
+        $disk = Storage::build(['driver' => 'local', 'root' => $scratch->root, 'throw' => true]);
+        $store = app(MediaStore::class);
+        $published = [];
         $folder = $report->tenant_id.'/'.$report->id.'/video-'.Str::uuid();
-        MediaDirectory::ensure($folder);
         $paths = [];
         $assets = [];
         $start = hrtime(true);
         try {
-            $source = $disk->path($media->path);
+            $disk->makeDirectory($folder);
+            $source = $scratch->localize($media->path);
+            if (filesize($source) !== $media->bytes || ! hash_equals($media->sha256, (string) hash_file('sha256', $source))) {
+                throw new RuntimeException('video_source_integrity_failed');
+            }
             $metadata = AcceptVideo::probe($source);
             $hasAudio = count(array_filter($metadata['streams'] ?? [], fn ($stream) => ($stream['codec_type'] ?? '') === 'audio')) > 0;
             $playback = $folder.'/playback.mp4';
@@ -75,6 +81,16 @@ class PrepareReportVideo
             if ($bytes > 32 * 1024 * 1024) {
                 throw new RuntimeException('video_assets_limit');
             }
+            foreach ($assets as &$asset) {
+                if ((hrtime(true) - $start) / 1_000_000_000 > 45) {
+                    throw new RuntimeException('video_preparation_timeout');
+                }
+                $reference = $store->reference($asset['path']);
+                $published[] = $reference;
+                $store->publish($disk->path($asset['path']), $reference);
+                $asset['path'] = $reference;
+            }
+            unset($asset);
             $ids = DB::transaction(function () use ($report, $mediaId, $assets, $bytes): array {
                 $tenant = Tenant::query()->lockForUpdate()->findOrFail($report->tenant_id);
                 $current = Report::query()->where('tenant_id', $report->tenant_id)->findOrFail($report->id);
@@ -91,8 +107,11 @@ class PrepareReportVideo
 
             return new StageResult(['assets' => $ids], 'ffmpeg-video-v1', [], 'local');
         } catch (Throwable $exception) {
-            $disk->delete($paths);
+            $store->delete($published);
             throw new RuntimeException($exception instanceof ProcessTimedOutException || in_array($exception->getMessage(), ['video_preparation_timeout', 'media_probe_timeout'], true) ? 'video_preparation_timeout' : 'video_preparation_failed');
+        } finally {
+            $disk->deleteDirectory($folder);
+            $scratch->close();
         }
     }
 

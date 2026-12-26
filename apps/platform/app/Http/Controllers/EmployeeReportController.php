@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\MediaResponse;
 use App\Modules\Identity\EmployeeContext;
 use App\Modules\Identity\Membership;
 use App\Modules\Media\MediaInput;
@@ -19,7 +20,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -201,7 +201,7 @@ class EmployeeReportController extends Controller
         $access->view($request->user(), $member->tenant_id, $report);
         $item = ReportMedia::query()->whereNull('retired_at')->where('tenant_id', $member->tenant_id)->where('report_id', $report)->findOrFail($media);
 
-        return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+        return MediaResponse::file(request(), $item->path, $item->mime);
     }
 
     public function videoAsset(Request $request, int $report, int $media, int $asset, ReportAccess $access): BinaryFileResponse
@@ -211,6 +211,6 @@ class EmployeeReportController extends Controller
         ReportMedia::query()->where('tenant_id', $member->tenant_id)->where('report_id', $report)->where('kind', 'video')->whereNull('retired_at')->findOrFail($media);
         $item = ReportVideoAsset::query()->where('tenant_id', $member->tenant_id)->where('report_id', $report)->where('media_id', $media)->where('kind', '!=', 'audio')->findOrFail($asset);
 
-        return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+        return MediaResponse::file(request(), $item->path, $item->mime);
     }
 }

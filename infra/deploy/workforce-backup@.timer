@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily workforce %i encrypted backup
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 UTC
+RandomizedDelaySec=300
+Persistent=true
+Unit=workforce-backup@%i.service
+
+[Install]
+WantedBy=timers.target
