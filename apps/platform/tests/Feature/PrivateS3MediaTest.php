@@ -54,6 +54,12 @@ class PrivateS3MediaTest extends TestCase
         if (! getenv('MEDIA_S3_INTEGRATION')) {
             $this->markTestSkipped('Set MEDIA_S3_INTEGRATION=1 with the isolated S3 service.');
         }
+        if (! in_array(config('filesystems.disks.reports_s3.endpoint'), ['http://s3:9000', 'http://127.0.0.1:19000'], true)
+            || config('filesystems.disks.reports_s3.bucket') !== 'synthetic-media'
+            || config('filesystems.disks.reports_s3.key') !== 'synthetic-access'
+            || config('filesystems.disks.reports_s3.secret') !== 'synthetic-secret-only') {
+            throw new RuntimeException('Refusing S3 integration tests outside the isolated synthetic service.');
+        }
         $this->withoutVite();
         Queue::fake();
         Storage::fake('reports');
@@ -121,7 +127,13 @@ class PrivateS3MediaTest extends TestCase
         $this->actingAs($owner)->get('/tenants/'.$tenant->id.'/employees/'.$member->id.'/photo')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         config(['media.backend' => 'local']);
         $this->get('/tenants/'.$tenant->id.'/reports/'.$report->id.'/media/'.$media[0]->id)->assertOk();
-        $legacy = app(SubmitReport::class)->execute($employee, $tenant->id, (string) Str::uuid(), null, [$this->fixture('audio')]);
+        $prefix = config('media.prefix');
+        config(['media.prefix' => '']);
+        try {
+            $legacy = app(SubmitReport::class)->execute($employee, $tenant->id, (string) Str::uuid(), null, [$this->fixture('audio')]);
+        } finally {
+            config(['media.prefix' => $prefix]);
+        }
         $legacyMedia = ReportMedia::query()->where('report_id', $legacy->id)->sole();
         $this->assertFalse(str_starts_with($legacyMedia->path, 's3:'));
         config(['media.backend' => 's3']);
@@ -181,8 +193,16 @@ class PrivateS3MediaTest extends TestCase
         $this->assertSame(8, DB::table('media_storage_moves')->where('tenant_id', $tenant->id)->count());
         Storage::disk('reports')->setVisibility($local, 'private');
         touch(Storage::disk('reports')->path($local), time() - 172800);
+        $orphans = ['.incoming/'.Str::uuid().'.video', $tenant->id.'/'.$report->id.'/video-'.Str::uuid().'/frame-0.jpg'];
+        foreach ($orphans as $orphan) {
+            Storage::disk('reports')->put($orphan, 'synthetic abandoned preparation');
+            touch(Storage::disk('reports')->path($orphan), time() - 172800);
+        }
         $this->artisan('reports:prune-orphans', ['--apply' => true])->assertSuccessful();
         Storage::disk('reports')->assertExists($local);
+        foreach ($orphans as $orphan) {
+            Storage::disk('reports')->assertMissing($orphan);
+        }
         $this->artisan('reports:migrate-media', ['--tenant' => $tenant->id, '--apply' => true, '--rollback' => true])->assertSuccessful();
         $this->assertSame($local, $media->fresh()->path);
         app(MediaStore::class)->verify($remote, $media->bytes, $media->sha256);

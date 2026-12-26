@@ -39,7 +39,10 @@ class SnapshotReportMedia extends Command
             $file = $directory.'/'.$name;
             if ($restore) {
                 $metadata = json_decode((string) file_get_contents($file.'.json', false, null, 0, 8192), true, 16, JSON_THROW_ON_ERROR);
-                if ($metadata['reference'] !== $reference || $metadata['bytes'] !== filesize($file) || ! hash_equals($metadata['sha256'], (string) hash_file('sha256', $file))) {
+                if (! is_array($metadata) || ! is_int($metadata['bytes'] ?? null) || $metadata['bytes'] < 1 || $metadata['bytes'] > MediaStore::MAX_BYTES || ! is_string($metadata['sha256'] ?? null) || ! preg_match('/^[a-f0-9]{64}$/D', $metadata['sha256'])) {
+                    throw new RuntimeException('backup_metadata_invalid');
+                }
+                if (($metadata['reference'] ?? null) !== $reference || $metadata['bytes'] !== filesize($file) || ! hash_equals($metadata['sha256'], (string) hash_file('sha256', $file))) {
                     throw new RuntimeException('backup_integrity_failed');
                 }
                 if ($type === 'media' && ((int) $row->getAttribute('bytes') !== $metadata['bytes'] || ! hash_equals((string) $row->getAttribute('sha256'), $metadata['sha256']))) {
@@ -57,7 +60,12 @@ class SnapshotReportMedia extends Command
                         throw new RuntimeException('backup_copy_failed');
                     }
                     chmod($file, 0600);
-                    $metadata = ['reference' => $reference, 'bytes' => filesize($file), 'sha256' => hash_file('sha256', $file)];
+                    $copiedBytes = filesize($file);
+                    $copiedHash = hash_file('sha256', $file);
+                    if ($copiedBytes === false || $copiedHash === false) {
+                        throw new RuntimeException('backup_integrity_failed');
+                    }
+                    $metadata = ['reference' => $reference, 'bytes' => $copiedBytes, 'sha256' => $copiedHash];
                     if (! hash_equals((string) hash_file('sha256', $local), (string) $metadata['sha256']) || file_put_contents($file.'.json', json_encode($metadata, JSON_THROW_ON_ERROR), LOCK_EX) === false) {
                         throw new RuntimeException('backup_integrity_failed');
                     }

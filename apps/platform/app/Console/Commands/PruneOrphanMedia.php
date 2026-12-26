@@ -25,7 +25,7 @@ class PruneOrphanMedia extends Command
             if ($ownerTenant > 0 && DB::table('media_storage_moves')->where('tenant_id', $ownerTenant)->where('local_path', $path)->exists()) {
                 continue;
             }
-            if (! preg_match('~^(?:\.incoming|[0-9]+/[0-9]+|profiles/[0-9]+/[0-9]+)/[0-9a-f-]{36}\.(?:jpg|m4a)$~', $path) || $disk->lastModified($path) >= now()->subDay()->getTimestamp()) {
+            if (! preg_match('~^(?:(?:\.incoming|[0-9]+/[0-9]+)/[0-9a-f-]{36}\.(?:jpg|m4a|video)|profiles/[0-9]+/[0-9]+/[0-9a-f-]{36}\.jpg|[0-9]+/[0-9]+/video-[0-9a-f-]{36}/(?:playback\.mp4|speech\.m4a|frame-[0-5]\.jpg))$~', $path) || $disk->lastModified($path) >= now()->subDay()->getTimestamp()) {
                 continue;
             }
             if (str_starts_with($path, 'profiles/')) {

@@ -35,7 +35,7 @@ return [
             'secret' => env('REPORTS_S3_SECRET'),
             'region' => env('REPORTS_S3_REGION', 'ap-southeast-2'),
             'bucket' => env('REPORTS_S3_BUCKET'),
-            'endpoint' => env('REPORTS_S3_ENDPOINT'),
+            'endpoint' => env('REPORTS_S3_ENDPOINT') ?: null,
             'use_path_style_endpoint' => env('REPORTS_S3_PATH_STYLE', false),
             'visibility' => 'private',
             'throw' => true,

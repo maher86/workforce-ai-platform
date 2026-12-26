@@ -16,7 +16,7 @@ final class MediaStore
     {
         $this->key($key);
         $prefix = (string) config('media.prefix');
-        if (! preg_match('/^[a-zA-Z0-9_-]{1,64}$/D', $prefix)) {
+        if (config('media.backend') === 's3' && ! preg_match('/^[a-zA-Z0-9_-]{1,64}$/D', $prefix)) {
             throw new RuntimeException('media_prefix_invalid');
         }
 
