@@ -29,6 +29,20 @@ return [
     */
 
     'disks' => [
+        'reports_s3' => [
+            'driver' => 's3',
+            'key' => env('REPORTS_S3_KEY'),
+            'secret' => env('REPORTS_S3_SECRET'),
+            'region' => env('REPORTS_S3_REGION', 'ap-southeast-2'),
+            'bucket' => env('REPORTS_S3_BUCKET'),
+            'endpoint' => env('REPORTS_S3_ENDPOINT'),
+            'use_path_style_endpoint' => env('REPORTS_S3_PATH_STYLE', false),
+            'visibility' => 'private',
+            'throw' => true,
+            'http' => ['connect_timeout' => 3, 'timeout' => 10],
+            // Application jobs retry guarded stages. SDK retries must not outlive report locks.
+            'retries' => 0,
+        ],
         'reports' => [
             'driver' => 'local',
             'root' => storage_path('app/private/reports'),

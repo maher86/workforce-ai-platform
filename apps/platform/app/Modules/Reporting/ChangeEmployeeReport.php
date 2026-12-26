@@ -7,6 +7,7 @@ use App\Modules\Audit\Audit;
 use App\Modules\Identity\Tenant;
 use App\Modules\Identity\TenantAccess;
 use App\Modules\Media\MediaInput;
+use App\Modules\Media\MediaStore;
 use App\Modules\Media\PreparedMedia;
 use App\Modules\Media\PrepareMedia;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -52,7 +53,7 @@ class ChangeEmployeeReport
                     abort_unless($member->role === 'employee', 403);
                     $report = Report::withTrashed()->where('tenant_id', $tenantId)->where('membership_id', $member->id)->lockForUpdate()->findOrFail($reportId);
                     if ($this->replayed($tenantId, $reportId, $key, $hash)) {
-                        Storage::disk('reports')->delete($paths);
+                        app(MediaStore::class)->delete($paths);
 
                         return $report;
                     }
@@ -91,9 +92,9 @@ class ChangeEmployeeReport
                     $retired = $active->whereNotIn('id', $retained->pluck('id')->all());
                     ReportMedia::query()->where('tenant_id', $tenantId)->where('report_id', $reportId)->whereIn('id', $retired->pluck('id'))->update(['retired_at' => now()]);
                     foreach ($prepared as $media) {
-                        $path = $tenantId.'/'.$reportId.'/'.basename($media->path);
-                        $this->valid(Storage::disk('reports')->move($media->path, $path), 'تعذّر حفظ المرفق.');
+                        $path = app(MediaStore::class)->reference($tenantId.'/'.$reportId.'/'.basename($media->path));
                         $paths[] = $path;
+                        app(MediaStore::class)->publish(Storage::disk('reports')->path($media->path), $path);
                         ReportMedia::query()->create(['tenant_id' => $tenantId, 'report_id' => $reportId, 'path' => $path, 'kind' => $media->kind, 'mime' => $media->mime, 'bytes' => $media->bytes, 'duration' => $media->duration, 'sha256' => $media->sha256]);
                     }
                     $invalid = ['structured', 'video_items'];
@@ -121,11 +122,13 @@ class ChangeEmployeeReport
                 });
             });
         } catch (Throwable $exception) {
-            Storage::disk('reports')->delete($paths);
+            app(MediaStore::class)->delete($paths);
             if ($exception instanceof LockTimeoutException) {
                 throw ValidationException::withMessages(['report' => 'تجري معالجة التقرير الآن. أعد المحاولة بعد قليل.']);
             }
             throw $exception;
+        } finally {
+            Storage::disk('reports')->delete(array_map(fn (PreparedMedia $media) => $media->path, $prepared));
         }
     }
 

@@ -3,8 +3,8 @@
 namespace App\Modules\Reporting;
 
 use App\Modules\Audit\Audit;
+use App\Modules\Media\MediaStore;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class PurgeReport
 {
@@ -15,7 +15,7 @@ class PurgeReport
                 $report = Report::withTrashed()->where('tenant_id', $tenantId)->lockForUpdate()->findOrFail($reportId);
                 $paths = ReportMedia::query()->where('tenant_id', $tenantId)->where('report_id', $reportId)->pluck('path')->all();
                 $paths = [...$paths, ...ReportVideoAsset::query()->where('tenant_id', $tenantId)->where('report_id', $reportId)->pluck('path')->all()];
-                Storage::disk('reports')->delete($paths);
+                app(MediaStore::class)->delete($paths);
                 $report->forceDelete();
                 Audit::record($tenantId, $actorId, 'report.deleted', 'report', $reportId);
             });

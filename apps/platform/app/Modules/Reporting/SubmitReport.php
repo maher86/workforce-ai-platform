@@ -7,6 +7,7 @@ use App\Modules\Audit\Audit;
 use App\Modules\Identity\Tenant;
 use App\Modules\Identity\TenantAccess;
 use App\Modules\Media\MediaInput;
+use App\Modules\Media\MediaStore;
 use App\Modules\Media\PreparedMedia;
 use App\Modules\Media\PrepareMedia;
 use App\Modules\WorkManagement\WorkItem;
@@ -57,7 +58,7 @@ class SubmitReport
                 if ($existing) {
                     $this->valid(! $existing->trashed(), 'هذا التقرير محذوف. أرسل تقريرًا جديدًا بمفتاح جديد.');
                     $this->valid(hash_equals($existing->content_hash, $hash), 'استُخدم مفتاح الإرسال لمحتوى مختلف.');
-                    Storage::disk('reports')->delete($paths);
+                    app(MediaStore::class)->delete($paths);
 
                     return $existing;
                 }
@@ -72,9 +73,9 @@ class SubmitReport
                     'reporting_domain' => $videos === 1 ? 'automotive' : $tenant->reporting_domain,
                 ]);
                 foreach ($prepared as $media) {
-                    $path = $tenantId.'/'.$report->id.'/'.basename($media->path);
-                    Storage::disk('reports')->move($media->path, $path);
+                    $path = app(MediaStore::class)->reference($tenantId.'/'.$report->id.'/'.basename($media->path));
                     $paths[] = $path;
+                    app(MediaStore::class)->publish(Storage::disk('reports')->path($media->path), $path);
                     ReportMedia::query()->create([
                         'tenant_id' => $tenantId, 'report_id' => $report->id, 'path' => $path,
                         'kind' => $media->kind, 'mime' => $media->mime, 'bytes' => $media->bytes,
@@ -87,8 +88,10 @@ class SubmitReport
                 return $report;
             });
         } catch (Throwable $exception) {
-            Storage::disk('reports')->delete($paths);
+            app(MediaStore::class)->delete($paths);
             throw $exception;
+        } finally {
+            Storage::disk('reports')->delete(array_map(fn (PreparedMedia $media) => $media->path, $prepared));
         }
     }
 

@@ -6,6 +6,7 @@ use App\Modules\Identity\Membership;
 use App\Modules\Reporting\ReportMedia;
 use App\Modules\Reporting\ReportVideoAsset;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class PruneOrphanMedia extends Command
@@ -19,6 +20,11 @@ class PruneOrphanMedia extends Command
         $disk = Storage::disk('reports');
         $count = 0;
         foreach ($disk->allFiles() as $path) {
+            // Migration rollback pins local evidence, including retired/withdrawn versions.
+            $ownerTenant = (int) explode('/', $path)[str_starts_with($path, 'profiles/') ? 1 : 0];
+            if ($ownerTenant > 0 && DB::table('media_storage_moves')->where('tenant_id', $ownerTenant)->where('local_path', $path)->exists()) {
+                continue;
+            }
             if (! preg_match('~^(?:\.incoming|[0-9]+/[0-9]+|profiles/[0-9]+/[0-9]+)/[0-9a-f-]{36}\.(?:jpg|m4a)$~', $path) || $disk->lastModified($path) >= now()->subDay()->getTimestamp()) {
                 continue;
             }

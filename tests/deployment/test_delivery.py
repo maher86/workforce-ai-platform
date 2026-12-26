@@ -63,7 +63,7 @@ if "-r" in args and os.environ.get("NONEMPTY_DATABASE")=="1": sys.exit(1)
         return f"APP_IMAGE={IMAGE.format('app')}\nWEB_IMAGE={IMAGE.format('web')}\nTRACKING_IMAGE=workforce-tracking-disabled:local\nSOURCE_REVISION={revision}\nRELEASE_VERSION=v0.1.0\n"
 
     def run_deploy(self, **changes):
-        args = ["bash", str(REPO / "scripts/deploy-vps.sh"), "production", changes.pop("revision", SHA), changes.pop("app", IMAGE.format("app")), IMAGE.format("web"), "none", "v1.0.0", changes.pop("intent", "deploy")]
+        args = ["bash", str(REPO / "scripts/deploy-vps.sh"), "production", changes.pop("revision", SHA), changes.pop("app", IMAGE.format("app")), IMAGE.format("web"), changes.pop("tracking", "none"), "v1.0.0", changes.pop("intent", "deploy")]
         return subprocess.run(args, env=dict(self.env, **changes), capture_output=True, text=True)
 
     def commands(self):
@@ -84,6 +84,16 @@ if "-r" in args and os.environ.get("NONEMPTY_DATABASE")=="1": sys.exit(1)
     def test_staging_ssh_account_cannot_deploy_production(self):
         self.assertNotEqual(self.run_deploy(SUDO_USER="workforce-staging").returncode, 0)
         self.assertEqual(self.commands(), [])
+
+    def test_disabled_tracking_digest_is_pulled_before_revision_inspection_without_enabling_worker(self):
+        tracking = IMAGE.format("tracking")
+        result = self.run_deploy(tracking=tracking)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = self.commands()
+        pull = commands.index(["pull", tracking])
+        inspected = next(i for i, cmd in enumerate(commands) if "inspect" in cmd and tracking in cmd)
+        self.assertLess(pull, inspected)
+        self.assertFalse(any("tracking-worker" in cmd for cmd in commands if "up" in cmd))
 
     def test_mutable_image_refused_before_docker(self):
         self.assertNotEqual(self.run_deploy(app="ghcr.io/maher86/workforce-ai-platform-app:latest").returncode, 0)

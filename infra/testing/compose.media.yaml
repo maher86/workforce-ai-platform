@@ -1,0 +1,52 @@
+name: workforce-104
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: workforce_testing
+      POSTGRES_USER: workforce
+      POSTGRES_PASSWORD: synthetic-testing-only
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U workforce -d workforce_testing]
+      interval: 2s
+      retries: 30
+  redis:
+    image: redis:7.4-alpine
+  s3:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: synthetic-access
+      MINIO_ROOT_PASSWORD: synthetic-secret-only
+      # Fixed disposable test key; never use this testing configuration for private/customer data.
+      MINIO_KMS_SECRET_KEY: synthetic-test-key:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    tmpfs: [/data]
+  app:
+    image: workforce-platform:development
+    working_dir: /var/www/html
+    volumes:
+      - ../../apps/platform:/var/www/html
+      - vendor:/var/www/html/vendor
+      - node_modules:/var/www/html/node_modules
+    environment:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_DATABASE: workforce_testing
+      DB_USERNAME: workforce
+      DB_PASSWORD: synthetic-testing-only
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      WORKFORCE_AI_PROVIDER: demo
+      OPENAI_API_KEY: ''
+      REPORTS_S3_KEY: synthetic-access
+      REPORTS_S3_SECRET: synthetic-secret-only
+      REPORTS_S3_REGION: ap-southeast-2
+      REPORTS_S3_BUCKET: synthetic-media
+      REPORTS_S3_ENDPOINT: http://s3:9000
+      REPORTS_S3_PATH_STYLE: 'true'
+volumes:
+  vendor:
+  node_modules:

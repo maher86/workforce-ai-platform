@@ -6,7 +6,6 @@ use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportMedia;
 use App\Modules\Reporting\ReportOutput;
 use App\Modules\Reporting\ReportVideoAsset;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
 
@@ -38,12 +37,12 @@ class ReportPipeline
             }
             $speech = ReportVideoAsset::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->where('media_id', $item->id)->where('kind', 'audio')->first();
             if ($speech && ! in_array('transcript:video:'.$item->id, $done, true)) {
-                return ['key' => 'transcript:video:'.$item->id, 'kind' => 'video_transcript', 'context' => ['path' => Storage::disk('reports')->path($speech->path), 'domain' => 'automotive']];
+                return ['key' => 'transcript:video:'.$item->id, 'kind' => 'video_transcript', 'context' => ['path' => $speech->path, 'domain' => 'automotive']];
             }
         }
         foreach ($media->where('kind', 'audio') as $item) {
             if (! in_array('transcript:'.$item->id, $done, true)) {
-                return ['key' => 'transcript:'.$item->id, 'kind' => 'transcript', 'context' => ['path' => Storage::disk('reports')->path($item->path)]];
+                return ['key' => 'transcript:'.$item->id, 'kind' => 'transcript', 'context' => ['path' => $item->path]];
             }
         }
         $sources = $this->sources($report);
@@ -55,7 +54,7 @@ class ReportPipeline
                 $frames = ReportVideoAsset::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->whereIn('media_id', $media->where('kind', 'video')->pluck('id'))->where('kind', 'like', 'frame-%')->orderBy('offset_seconds')->get();
 
                 return ['key' => 'video_items', 'kind' => 'video_items', 'context' => [
-                    'frames' => $frames->map(fn (ReportVideoAsset $frame) => ['id' => 'frame:'.$frame->id, 'offset_seconds' => $frame->offset_seconds, 'path' => Storage::disk('reports')->path($frame->path)])->all(),
+                    'frames' => $frames->map(fn (ReportVideoAsset $frame) => ['id' => 'frame:'.$frame->id, 'offset_seconds' => $frame->offset_seconds, 'path' => $frame->path])->all(),
                     'data' => ['domain' => 'automotive_4x4_repair', 'sources' => $sources, 'frames' => $frames->map(fn (ReportVideoAsset $frame) => ['id' => 'frame:'.$frame->id, 'offset_seconds' => $frame->offset_seconds])->all()],
                 ]];
             }
@@ -67,7 +66,7 @@ class ReportPipeline
         }
         foreach ($media->where('kind', 'image') as $item) {
             if (! in_array('image:'.$item->id, $done, true)) {
-                return ['key' => 'image:'.$item->id, 'kind' => 'image', 'context' => ['path' => Storage::disk('reports')->path($item->path), 'data' => ['source_id' => 'image:'.$item->id]]];
+                return ['key' => 'image:'.$item->id, 'kind' => 'image', 'context' => ['path' => $item->path, 'data' => ['source_id' => 'image:'.$item->id]]];
             }
         }
         if (! in_array('structured', $done, true)) {

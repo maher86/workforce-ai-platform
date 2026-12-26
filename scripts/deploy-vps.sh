@@ -76,6 +76,10 @@ compose config --quiet >>"$log" 2>&1
 services=(app web worker video-worker scheduler)
 [[ ${ENABLE_TRACKING:-0} != 1 ]] || services+=(tracking-worker)
 compose --profile tracking pull postgres redis "${services[@]}" >>"$log" 2>&1
+# Validate every supplied immutable artifact, including a disabled optional worker.
+if [[ ${ENABLE_TRACKING:-0} != 1 && $tracking_image != none ]]; then
+ docker pull "$tracking_image" >>"$log" 2>&1
+fi
 for image in "$app_image" "$web_image" "$tracking_image"; do
  [[ $image != none ]] || continue
  actual=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")

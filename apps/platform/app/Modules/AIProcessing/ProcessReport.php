@@ -4,6 +4,7 @@ namespace App\Modules\AIProcessing;
 
 use App\Modules\Audit\Audit;
 use App\Modules\Identity\Membership;
+use App\Modules\Media\MediaScratch;
 use App\Modules\Media\PrepareReportVideo;
 use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportLocks;
@@ -47,6 +48,7 @@ class ProcessReport implements ShouldQueue
 
             return;
         }
+        $scratch = null;
         try {
             $report = Report::query()->where('tenant_id', $this->tenantId)->find($this->reportId);
             if (! $report || $report->source_version !== $this->sourceVersion || in_array($report->status, ['ready', 'failed'], true)) {
@@ -65,6 +67,13 @@ class ProcessReport implements ShouldQueue
                 Audit::record($this->tenantId, null, 'report.ready', 'report', $report->id);
 
                 return;
+            }
+            $scratch = new MediaScratch;
+            if (isset($stage['context']['path'])) {
+                $stage['context']['path'] = $scratch->localize($stage['context']['path']);
+            }
+            foreach ($stage['context']['frames'] ?? [] as $index => $frame) {
+                $stage['context']['frames'][$index]['path'] = $scratch->localize($frame['path']);
             }
             $started = hrtime(true);
             $result = $stage['kind'] === 'video_prepare'
@@ -93,7 +102,11 @@ class ProcessReport implements ShouldQueue
             $safeReason = in_array($exception->getMessage(), ['video_preparation_timeout', 'video_preparation_failed'], true) ? 'report_stage_failed:'.$exception->getMessage() : 'report_stage_failed';
             throw new RuntimeException($safeReason);
         } finally {
-            $lock->release();
+            try {
+                $scratch?->close();
+            } finally {
+                $lock->release();
+            }
         }
         // One API stage per bounded job; persisted stages survive retries/restarts.
         $continuation = self::dispatch($this->tenantId, $this->reportId, $this->sourceVersion);

@@ -5,6 +5,7 @@ namespace App\Modules\Identity;
 use App\Models\User;
 use App\Modules\Audit\Audit;
 use App\Modules\Media\MediaInput;
+use App\Modules\Media\MediaStore;
 use App\Modules\Media\PrepareMedia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -50,8 +51,8 @@ class UpdateEmployeeProfile
                     $member->phone = $details['phone'];
                 }
                 if ($prepared !== null) {
-                    $newPath = 'profiles/'.$tenantId.'/'.$member->id.'/'.basename($prepared->path);
-                    Storage::disk('reports')->move($prepared->path, $newPath);
+                    $newPath = app(MediaStore::class)->reference('profiles/'.$tenantId.'/'.$member->id.'/'.basename($prepared->path));
+                    app(MediaStore::class)->publish(Storage::disk('reports')->path($prepared->path), $newPath);
                     $oldPath = $member->profile_photo_path;
                     $member->profile_photo_path = $newPath;
                 }
@@ -60,14 +61,18 @@ class UpdateEmployeeProfile
             });
         } catch (Throwable $exception) {
             if ($prepared) {
-                Storage::disk('reports')->delete(array_filter([$prepared->path, $newPath]));
+                app(MediaStore::class)->delete(array_filter([$prepared->path, $newPath]));
             }
             throw $exception;
+        } finally {
+            if ($prepared) {
+                Storage::disk('reports')->delete($prepared->path);
+            }
         }
         if ($oldPath !== null) {
             // A failure here leaves an unreferenced file for scheduled cleanup.
             try {
-                Storage::disk('reports')->delete($oldPath);
+                app(MediaStore::class)->delete($oldPath);
             } catch (Throwable) {
                 Log::warning('profile_photo_cleanup_pending', ['tenant_id' => $tenantId, 'membership_id' => $membershipId]);
             }

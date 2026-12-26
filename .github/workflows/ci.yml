@@ -94,6 +94,17 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Generate local application key
         run: php artisan key:generate
+      - name: Start isolated private S3-compatible media service
+        run: |
+          docker run -d --name workforce-media-s3 -p 127.0.0.1:19000:9000 \
+            -e MINIO_ROOT_USER=synthetic-access -e MINIO_ROOT_PASSWORD=synthetic-secret-only \
+            -e MINIO_KMS_SECRET_KEY=synthetic-test-key:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e server /data
+          for _ in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:19000/minio/health/ready >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Validate Composer metadata
         run: composer validate --strict
       - name: Install locked frontend dependencies
@@ -107,7 +118,39 @@ jobs:
       - name: Frontend types
         run: npm run types:check
       - name: Backend formatting, analysis and PostgreSQL tests
+        env:
+          MEDIA_S3_INTEGRATION: '1'
+          REPORTS_S3_KEY: synthetic-access
+          REPORTS_S3_SECRET: synthetic-secret-only
+          REPORTS_S3_REGION: ap-southeast-2
+          REPORTS_S3_BUCKET: synthetic-media
+          REPORTS_S3_ENDPOINT: http://127.0.0.1:19000
+          REPORTS_S3_PATH_STYLE: 'true'
         run: composer test
+      - name: Coherent PostgreSQL and S3 recovery into isolated destinations
+        env:
+          REPORTS_S3_KEY: synthetic-access
+          REPORTS_S3_SECRET: synthetic-secret-only
+          REPORTS_S3_REGION: ap-southeast-2
+          REPORTS_S3_BUCKET: synthetic-media
+          REPORTS_S3_ENDPOINT: http://127.0.0.1:19000
+          REPORTS_S3_PATH_STYLE: 'true'
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          suffix=$(printf '%04x%04x' "$RANDOM" "$RANDOM")
+          restored=workforce_restore_$suffix
+          dump=/tmp/workforce-s3-$suffix.dump
+          cleanup() {
+            docker exec "$PG_CONTAINER" dropdb -U workforce --if-exists "$restored"
+            docker exec "$PG_CONTAINER" rm -f "$dump"
+            php tests/Fixtures/S3RecoveryProbe.php cleanup "$suffix"
+          }
+          trap cleanup EXIT
+          php tests/Fixtures/S3RecoveryProbe.php prepare "$suffix"
+          docker exec "$PG_CONTAINER" pg_dump -U workforce -d workforce_testing -Fc -f "$dump"
+          docker exec "$PG_CONTAINER" createdb -U workforce "$restored"
+          docker exec "$PG_CONTAINER" pg_restore -U workforce --no-owner --exit-on-error -d "$restored" "$dump"
+          DB_DATABASE=$restored php tests/Fixtures/S3RecoveryProbe.php restore "$suffix"
       - name: Synthetic 50-employee queue probe
         env:
           APP_ENV: testing

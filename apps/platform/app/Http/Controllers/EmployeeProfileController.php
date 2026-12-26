@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\MediaResponse;
 use App\Modules\Identity\EmployeeContext;
 use App\Modules\Identity\TenantAccess;
 use App\Modules\Identity\UpdateEmployeeProfile;
@@ -9,7 +10,6 @@ use App\Modules\Media\MediaInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class EmployeeProfileController extends Controller
@@ -52,6 +52,6 @@ class EmployeeProfileController extends Controller
     {
         abort_if($path === null, 404);
 
-        return response()->file(Storage::disk('reports')->path($path), ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+        return MediaResponse::file(request(), $path, 'image/jpeg');
     }
 }
