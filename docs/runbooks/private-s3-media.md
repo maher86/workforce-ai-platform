@@ -12,6 +12,8 @@ Application IAM needs GetObject, PutObject and DeleteObject on `arn:aws:s3:::PRI
 
 Safe policy placeholders are in infra/aws/primary-media-*-policy.example.json. They are templates for administrative review, not provisioning scripts. The disposable MinIO service uses a fixed synthetic static key solely to exercise SSE-S3 requests; see [MinIO's KMS testing guidance](https://github.com/minio/minio/blob/master/docs/kms/IAM.md). Never use that testing configuration for customer data.
 
+The test service is built from the official MinIO RELEASE.2025-10-15T17-29-55Z source, immutable commit 9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a and SHA-256-verified archive (infra/testing/Dockerfile.s3). Retired Docker Hub/Quay image pulls are not a reliable CI dependency. The test server is isolated, synthetic-only and is never bundled/deployed as primary production storage. See [the upstream release](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z).
+
 ## Scratch, limits and cost
 
 Keep storage/app/private/media-scratch writable only by the application service identity, outside the web root. Source downloads stream in 64 KiB chunks, maximum 50 MiB/object, 96 MiB/job and 30 seconds/copy; SDK timeouts are 3-second connect and 10-second request, without SDK retries. Existing report jobs/locks guard retries and source versions. Keep one dedicated video consumer and existing container CPU/memory/pid limits. Provide disk capacity for concurrent requests, normalized incoming files and full backup exports; monitor free space and fail uploads on exhaustion. Per-object bounds do not establish a total multi-request disk SLA; enforce reverse-proxy upload/concurrency limits for your host capacity. Finally cleanup handles normal success/failure and the hourly scratch janitor handles killed processes. Local .incoming cleanup remains separate; no destructive S3 orphan/lifecycle cleanup is enabled.
@@ -28,6 +30,10 @@ Every authenticated playback/range currently downloads a bounded full object to 
 6. Roll back a migrated tenant with the dry run then `--apply --rollback`; retained local bytes are verified before repointing. This only restores ledger-migrated rows. New S3-only reports remain readable by this application; setting BACKEND=local changes new writes only. Never downgrade to an older reader or drop the schema while remote references remain. Do not delete the local rollback copies without a separately approved retention plan. Old remote copies are retained on rollback.
 
 The migration is metadata/byte-location only: evidence text, original/English outputs, reviews, service facts, submission counts, unknown quantities, one-hour deadlines and soft deletion do not change. Paths remain hidden from response JSON. Existing tenant/report/profile DB ownership checks accept the new marked format, and derivative composite ownership remains intact.
+
+The existing authorized report hard-purge action removes both referenced objects and that report's ledger-pinned local/remote copies, then releases its migration ledger rows. This does not authorize migration/orphan jobs to delete retained originals. Failed purge deletion leaves DB references/pins for a retry; withdrawal never calls hard purge.
+
+In a versioned AWS bucket, application DeleteObject creates a delete marker; noncurrent object versions and independent backup copies follow their separately approved retention/purge procedures. The application has no DeleteObjectVersion permission. A successful application purge makes the current keys unavailable and releases DB references; record administrator-approved version/backup erasure separately when required.
 
 ## Coherent backup and isolated recovery
 

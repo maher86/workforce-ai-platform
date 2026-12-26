@@ -68,12 +68,14 @@ class ProcessReport implements ShouldQueue
 
                 return;
             }
-            $scratch = new MediaScratch;
-            if (isset($stage['context']['path'])) {
-                $stage['context']['path'] = $scratch->localize($stage['context']['path']);
-            }
-            foreach ($stage['context']['frames'] ?? [] as $index => $frame) {
-                $stage['context']['frames'][$index]['path'] = $scratch->localize($frame['path']);
+            if (isset($stage['context']['path']) || ! empty($stage['context']['frames'])) {
+                $scratch = new MediaScratch;
+                if (isset($stage['context']['path'])) {
+                    $stage['context']['path'] = $scratch->localize($stage['context']['path']);
+                }
+                foreach ($stage['context']['frames'] ?? [] as $index => $frame) {
+                    $stage['context']['frames'][$index]['path'] = $scratch->localize($frame['path']);
+                }
             }
             $started = hrtime(true);
             $result = $stage['kind'] === 'video_prepare'

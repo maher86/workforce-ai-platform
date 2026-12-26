@@ -52,7 +52,7 @@ class UpdateEmployeeProfile
                 }
                 if ($prepared !== null) {
                     $newPath = app(MediaStore::class)->reference('profiles/'.$tenantId.'/'.$member->id.'/'.basename($prepared->path));
-                    app(MediaStore::class)->publish(Storage::disk('reports')->path($prepared->path), $newPath);
+                    app(MediaStore::class)->publish(Storage::disk('reports')->path($prepared->path), $newPath, $prepared->bytes, $prepared->sha256);
                     $oldPath = $member->profile_photo_path;
                     $member->profile_photo_path = $newPath;
                 }

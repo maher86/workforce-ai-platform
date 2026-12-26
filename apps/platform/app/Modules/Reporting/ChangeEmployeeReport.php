@@ -94,7 +94,7 @@ class ChangeEmployeeReport
                     foreach ($prepared as $media) {
                         $path = app(MediaStore::class)->reference($tenantId.'/'.$reportId.'/'.basename($media->path));
                         $paths[] = $path;
-                        app(MediaStore::class)->publish(Storage::disk('reports')->path($media->path), $path);
+                        app(MediaStore::class)->publish(Storage::disk('reports')->path($media->path), $path, $media->bytes, $media->sha256);
                         ReportMedia::query()->create(['tenant_id' => $tenantId, 'report_id' => $reportId, 'path' => $path, 'kind' => $media->kind, 'mime' => $media->mime, 'bytes' => $media->bytes, 'duration' => $media->duration, 'sha256' => $media->sha256]);
                     }
                     $invalid = ['structured', 'video_items'];

@@ -15,9 +15,13 @@ use App\Modules\Media\MediaInput;
 use App\Modules\Media\MediaScratch;
 use App\Modules\Media\MediaStore;
 use App\Modules\Media\PrepareReportVideo;
+use App\Modules\Media\PythonTrackingAnalyzer;
+use App\Modules\Media\VideoTrackingRun;
 use App\Modules\Reporting\ChangeEmployeeReport;
+use App\Modules\Reporting\PurgeReport;
 use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportMedia;
+use App\Modules\Reporting\ReportOutput;
 use App\Modules\Reporting\ReportStorage;
 use App\Modules\Reporting\ReportVideoAsset;
 use App\Modules\Reporting\SubmitReport;
@@ -182,6 +186,10 @@ class PrivateS3MediaTest extends TestCase
         $this->artisan('reports:migrate-media', ['--tenant' => $tenant->id, '--apply' => true, '--rollback' => true])->assertSuccessful();
         $this->assertSame($local, $media->fresh()->path);
         app(MediaStore::class)->verify($remote, $media->bytes, $media->sha256);
+        app(PurgeReport::class)->execute($tenant->id, $report->id, null);
+        Storage::disk('reports')->assertMissing($local);
+        $this->assertFalse(Storage::disk('reports_s3')->exists(substr($remote, 3)));
+        $this->assertSame(0, DB::table('media_storage_moves')->where('tenant_id', $tenant->id)->count());
     }
 
     public function test_snapshot_restores_remote_bytes_and_retains_withdrawn_quota(): void
@@ -288,6 +296,12 @@ class PrivateS3MediaTest extends TestCase
         $path = '1/1/'.Str::uuid().'.video';
         Storage::disk('reports')->put($path, 'synthetic');
         try {
+            app(MediaStore::class)->publish(Storage::disk('reports')->path($path), app(MediaStore::class)->reference($path), 9, str_repeat('0', 64));
+            $this->fail('Prepared evidence metadata must match bytes before publication.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('media_source_integrity_failed', $exception->getMessage());
+        }
+        try {
             app(MediaStore::class)->verify($path, 9, str_repeat('0', 64));
             $this->fail('A hash mismatch must fail.');
         } catch (RuntimeException $exception) {
@@ -308,5 +322,34 @@ class PrivateS3MediaTest extends TestCase
             $scratch->close();
         }
         $this->assertSame([], glob($this->temporary.'/scratch/*'));
+    }
+
+    public function test_optional_python_tracking_reads_remote_playback_only_through_private_scratch(): void
+    {
+        if (! is_executable((string) config('tracking.python'))) {
+            $this->markTestSkipped('Optional tracking runtime is not installed in the plain PHP image.');
+        }
+        [, $tenant, , $employee] = $this->workforce();
+        $report = app(SubmitReport::class)->execute($employee, $tenant->id, (string) Str::uuid(), null, [$this->fixture('video')])->fresh();
+        $media = ReportMedia::query()->where('report_id', $report->id)->sole();
+        app(PrepareReportVideo::class)->execute($report, $media->id);
+        $run = new VideoTrackingRun(['tenant_id' => $tenant->id, 'report_id' => $report->id, 'media_id' => $media->id, 'kind' => 'hands', 'options' => []]);
+        $result = app(PythonTrackingAnalyzer::class)->analyze($run, fn () => true);
+        $this->assertSame('hands', $result['kind']);
+        $this->assertNotEmpty($result['samples']);
+        $this->assertSame('pending', $report->fresh()->review_status);
+        app(MediaStore::class)->verify($media->path, $media->bytes, $media->sha256);
+        $this->assertSame([], glob($this->temporary.'/scratch/*'));
+    }
+
+    public function test_text_only_processing_does_not_require_media_scratch(): void
+    {
+        [, $tenant, , $employee] = $this->workforce();
+        $unavailable = $this->temporary.'/unavailable';
+        file_put_contents($unavailable, 'synthetic filesystem unavailable');
+        config(['media.scratch' => $unavailable]);
+        $report = app(SubmitReport::class)->execute($employee, $tenant->id, (string) Str::uuid(), 'Synthetic text only evidence', [])->fresh();
+        (new ProcessReport($tenant->id, $report->id))->handle(app(ReportPipeline::class), app(ReportAI::class));
+        $this->assertTrue(ReportOutput::query()->where('tenant_id', $tenant->id)->where('report_id', $report->id)->where('stage', 'translation')->exists());
     }
 }

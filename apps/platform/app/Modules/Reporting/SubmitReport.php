@@ -75,7 +75,7 @@ class SubmitReport
                 foreach ($prepared as $media) {
                     $path = app(MediaStore::class)->reference($tenantId.'/'.$report->id.'/'.basename($media->path));
                     $paths[] = $path;
-                    app(MediaStore::class)->publish(Storage::disk('reports')->path($media->path), $path);
+                    app(MediaStore::class)->publish(Storage::disk('reports')->path($media->path), $path, $media->bytes, $media->sha256);
                     ReportMedia::query()->create([
                         'tenant_id' => $tenantId, 'report_id' => $report->id, 'path' => $path,
                         'kind' => $media->kind, 'mime' => $media->mime, 'bytes' => $media->bytes,

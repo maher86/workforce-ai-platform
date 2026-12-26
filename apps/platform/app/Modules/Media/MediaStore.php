@@ -28,12 +28,16 @@ final class MediaStore
     }
 
     /** Copies verified bytes; never deletes the source. Record the returned reference in the DB. */
-    public function publish(string $source, string $reference): void
+    public function publish(string $source, string $reference, ?int $expectedBytes = null, ?string $expectedSha256 = null): void
     {
         [$disk, $key] = $this->resolve($reference);
         $size = filesize($source);
         if ($size === false || $size < 1 || $size > self::MAX_BYTES) {
             throw new RuntimeException('media_size_invalid');
+        }
+        $sha256 = hash_file('sha256', $source);
+        if ($sha256 === false || ($expectedBytes !== null && $expectedBytes !== $size) || ($expectedSha256 !== null && ! hash_equals($expectedSha256, $sha256))) {
+            throw new RuntimeException('media_source_integrity_failed');
         }
         $stream = fopen($source, 'rb');
         if ($stream === false) {
@@ -45,7 +49,7 @@ final class MediaStore
                 $disk->getClient()->putObject([
                     'Bucket' => $disk->getConfig()['bucket'], 'Key' => $key, 'Body' => $stream,
                     'ContentLength' => $size, 'ServerSideEncryption' => 'AES256',
-                    'ChecksumSHA256' => base64_encode((string) hex2bin((string) hash_file('sha256', $source))),
+                    'ChecksumSHA256' => base64_encode((string) hex2bin($sha256)),
                 ]);
             } elseif (! $disk->put($key, $stream, ['visibility' => 'private'])) {
                 throw new RuntimeException('media_write_failed');
@@ -53,7 +57,7 @@ final class MediaStore
         } finally {
             fclose($stream);
         }
-        $this->verify($reference, $size, (string) hash_file('sha256', $source));
+        $this->verify($reference, $size, $sha256);
     }
 
     public function verify(string $reference, int $bytes, string $sha256): void

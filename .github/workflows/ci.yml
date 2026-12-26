@@ -13,7 +13,7 @@ jobs:
   checks:
     name: Application checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: apps/platform
@@ -96,10 +96,11 @@ jobs:
         run: php artisan key:generate
       - name: Start isolated private S3-compatible media service
         run: |
+          docker build --file ../../infra/testing/Dockerfile.s3 --tag workforce-media-s3-test:source ../../infra/testing
           docker run -d --name workforce-media-s3 -p 127.0.0.1:19000:9000 \
             -e MINIO_ROOT_USER=synthetic-access -e MINIO_ROOT_PASSWORD=synthetic-secret-only \
             -e MINIO_KMS_SECRET_KEY=synthetic-test-key:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
-            minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e server /data
+            workforce-media-s3-test:source server /data
           for _ in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:19000/minio/health/ready >/dev/null; then exit 0; fi
             sleep 1

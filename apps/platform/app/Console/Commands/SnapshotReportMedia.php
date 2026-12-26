@@ -45,7 +45,7 @@ class SnapshotReportMedia extends Command
                 if ($type === 'media' && ((int) $row->getAttribute('bytes') !== $metadata['bytes'] || ! hash_equals((string) $row->getAttribute('sha256'), $metadata['sha256']))) {
                     throw new RuntimeException('backup_evidence_mismatch');
                 }
-                $store->publish($file, $reference);
+                $store->publish($file, $reference, $metadata['bytes'], $metadata['sha256']);
             } elseif (! is_file($file)) {
                 $scratch = new MediaScratch;
                 try {

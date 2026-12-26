@@ -74,7 +74,7 @@ class MigrateReportMedia extends Command
                         throw new RuntimeException('migration_source_changed');
                     }
                     $remote = $move->remote_path ?? $store->reference($path);
-                    $store->publish($source, $remote);
+                    $store->publish($source, $remote, $bytes, $hash);
                     if (! $move) {
                         DB::table('media_storage_moves')->insert(['tenant_id' => $tenant, 'entity_type' => $type, 'entity_id' => $row->getKey(), 'local_path' => $path, 'remote_path' => $remote, 'bytes' => $bytes, 'sha256' => $hash, 'activated_at' => now()]);
                     } else {

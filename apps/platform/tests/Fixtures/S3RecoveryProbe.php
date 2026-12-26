@@ -26,7 +26,7 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 [$script, $phase, $suffix] = $argv;
 if (! in_array($phase, ['prepare', 'restore', 'cleanup'], true) || ! preg_match('/^[a-f0-9]{8}$/D', $suffix)
-    || ! $app->environment('testing') || ! in_array(config('database.connections.pgsql.host'), ['postgres', '127.0.0.1'], true)
+    || ! $app->environment('testing') || DB::connection()->getDriverName() !== 'pgsql' || ! in_array(DB::connection()->getConfig('host'), ['postgres', '127.0.0.1'], true)
     || ! in_array(config('filesystems.disks.reports_s3.endpoint'), ['http://s3:9000', 'http://127.0.0.1:19000'], true)
     || config('filesystems.disks.reports_s3.bucket') !== 'synthetic-media'
     || DB::connection()->getDatabaseName() !== ($phase === 'restore' ? 'workforce_restore_'.$suffix : 'workforce_testing')) {
