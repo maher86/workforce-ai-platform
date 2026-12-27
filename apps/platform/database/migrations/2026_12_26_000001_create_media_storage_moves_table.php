@@ -20,6 +20,7 @@ return new class extends Migration
             $table->string('sha256', 64);
             $table->timestampTz('activated_at')->nullable();
             $table->unique(['tenant_id', 'entity_type', 'entity_id', 'local_path'], 'media_storage_move_source');
+            $table->index(['tenant_id', 'local_path'], 'media_storage_move_local_lookup');
         });
         DB::statement('ALTER TABLE report_media DROP CONSTRAINT report_media_path_owner');
         DB::statement("ALTER TABLE report_media ADD CONSTRAINT report_media_path_owner CHECK (

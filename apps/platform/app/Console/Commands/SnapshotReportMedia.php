@@ -42,7 +42,12 @@ class SnapshotReportMedia extends Command
                 if (! is_array($metadata) || ! is_int($metadata['bytes'] ?? null) || $metadata['bytes'] < 1 || $metadata['bytes'] > MediaStore::MAX_BYTES || ! is_string($metadata['sha256'] ?? null) || ! preg_match('/^[a-f0-9]{64}$/D', $metadata['sha256'])) {
                     throw new RuntimeException('backup_metadata_invalid');
                 }
-                if (($metadata['reference'] ?? null) !== $reference || $metadata['bytes'] !== filesize($file) || ! hash_equals($metadata['sha256'], (string) hash_file('sha256', $file))) {
+                $restoredBytes = filesize($file);
+                $restoredHash = hash_file('sha256', $file);
+                if ($restoredBytes === false || $restoredHash === false) {
+                    throw new RuntimeException('backup_integrity_failed');
+                }
+                if (($metadata['reference'] ?? null) !== $reference || $metadata['bytes'] !== $restoredBytes || ! hash_equals($metadata['sha256'], $restoredHash)) {
                     throw new RuntimeException('backup_integrity_failed');
                 }
                 if ($type === 'media' && ((int) $row->getAttribute('bytes') !== $metadata['bytes'] || ! hash_equals((string) $row->getAttribute('sha256'), $metadata['sha256']))) {
@@ -53,7 +58,12 @@ class SnapshotReportMedia extends Command
                 $scratch = new MediaScratch;
                 try {
                     $local = $scratch->localize($reference);
-                    if (($type === 'media' && (! hash_equals((string) $row->getAttribute('sha256'), (string) hash_file('sha256', $local)) || (int) $row->getAttribute('bytes') !== filesize($local))) || ($type === 'asset' && (int) $row->getAttribute('bytes') !== filesize($local))) {
+                    $sourceBytes = filesize($local);
+                    $sourceHash = hash_file('sha256', $local);
+                    if ($sourceBytes === false || $sourceHash === false) {
+                        throw new RuntimeException('backup_integrity_failed');
+                    }
+                    if (($type === 'media' && (! hash_equals((string) $row->getAttribute('sha256'), $sourceHash) || (int) $row->getAttribute('bytes') !== $sourceBytes)) || ($type === 'asset' && (int) $row->getAttribute('bytes') !== $sourceBytes)) {
                         throw new RuntimeException('backup_evidence_mismatch');
                     }
                     if (! copy($local, $file)) {
@@ -66,7 +76,7 @@ class SnapshotReportMedia extends Command
                         throw new RuntimeException('backup_integrity_failed');
                     }
                     $metadata = ['reference' => $reference, 'bytes' => $copiedBytes, 'sha256' => $copiedHash];
-                    if (! hash_equals((string) hash_file('sha256', $local), (string) $metadata['sha256']) || file_put_contents($file.'.json', json_encode($metadata, JSON_THROW_ON_ERROR), LOCK_EX) === false) {
+                    if (! hash_equals($sourceHash, $copiedHash) || file_put_contents($file.'.json', json_encode($metadata, JSON_THROW_ON_ERROR), LOCK_EX) === false) {
                         throw new RuntimeException('backup_integrity_failed');
                     }
                     chmod($file.'.json', 0600);

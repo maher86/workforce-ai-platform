@@ -152,7 +152,13 @@ class PrivateS3MediaTest extends TestCase
         $this->assertCount(8, $assets);
         $playback = $assets->firstWhere('kind', 'playback');
         $url = '/tenants/'.$tenant->id.'/reports/'.$report->id.'/media/'.$media->id.'/assets/'.$playback->id;
-        $this->actingAs($owner)->get($url, ['Range' => 'bytes=0-9'])->assertStatus(206)->assertHeader('Content-Length', '10');
+        $firstRange = $this->actingAs($owner)->get($url, ['Range' => 'bytes=0-9'])->assertStatus(206)->assertHeader('Content-Length', '10');
+        $etag = $firstRange->headers->get('ETag');
+        $modified = $firstRange->headers->get('Last-Modified');
+        $this->assertNotNull($etag);
+        $this->assertNotNull($modified);
+        $this->get($url, ['Range' => 'bytes=10-19', 'If-Range' => $etag])->assertStatus(206)->assertHeader('Content-Length', '10');
+        $this->get($url, ['Range' => 'bytes=10-19', 'If-Range' => $modified])->assertStatus(206)->assertHeader('Content-Length', '10');
         $this->get($url, ['Range' => 'bytes=-10'])->assertStatus(206)->assertHeader('Content-Length', '10');
         $this->get($url, ['Range' => 'bytes=999999999-'])->assertStatus(416);
         $this->assertSame($media->bytes + (int) $assets->sum('bytes'), ReportStorage::bytes($tenant->id));
