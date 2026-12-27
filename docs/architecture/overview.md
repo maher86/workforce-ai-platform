@@ -33,6 +33,8 @@ Vehicles are optional tenant-owned report subjects, not employee groups. A compo
 Employee access follows ADR 0004: managers create profiles and issue one-use QR/link activation. Employees do not sign up, type email/password or navigate manager screens. A revocable device credential restores their profile on subsequent app launches. Managers retain verified-email authentication and recovery. Initial icon/audio guidance and manifest do not replace real-device accessibility and installation validation.
 
 ## Deployment and boundaries
+
+Private local/S3 primary media, durable mixed-backend references, bounded scratch and coherent DB/object recovery are specified in [ADR0019](../adr/0019-private-primary-media.md). New-publication configuration never changes the meaning of existing references. Production activation requires the [S3 runbook](../runbooks/private-s3-media.md) gates.
 One modular Laravel application at `apps/platform`, with React/TypeScript through Inertia. PostgreSQL holds application data; Redis supports queues, cache and distributed locks. Web, queue and scheduler processes share an application image. Compose is the local runtime and initial single-host deployment mechanism.
 
 Modules under `app/Modules`: Identity/Tenancy, Reporting, Media, AIProcessing, WorkManagement and Audit/Notifications. Add directories only with working code. Channel adapters under `app/Channels` call application actions; controllers validate transport input, authorize the actor and map requests to commands. Do not build a second service layer for WhatsApp.

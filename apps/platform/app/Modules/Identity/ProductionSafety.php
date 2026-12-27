@@ -42,6 +42,15 @@ final class ProductionSafety
         if (config('cache.default') !== 'redis') {
             $unsafe[] = 'CACHE_STORE';
         }
+        if (! in_array(config('media.backend'), ['local', 's3'], true)) {
+            $unsafe[] = 'REPORTS_BACKEND';
+        }
+        if (config('media.backend') === 's3') {
+            $endpoint = config('filesystems.disks.reports_s3.endpoint');
+            if (! config('filesystems.disks.reports_s3.bucket') || ! preg_match('/^[a-zA-Z0-9_-]{1,64}$/D', (string) config('media.prefix')) || ($endpoint && parse_url((string) $endpoint, PHP_URL_SCHEME) !== 'https')) {
+                $unsafe[] = 'REPORTS_S3_SETTINGS';
+            }
+        }
         if ($unsafe !== []) {
             throw new LogicException('Unsafe production configuration: '.implode(', ', $unsafe));
         }

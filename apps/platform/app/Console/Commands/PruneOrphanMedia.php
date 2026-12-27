@@ -2,10 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Modules\Identity\Membership;
-use App\Modules\Reporting\ReportMedia;
-use App\Modules\Reporting\ReportVideoAsset;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class PruneOrphanMedia extends Command
@@ -19,18 +17,23 @@ class PruneOrphanMedia extends Command
         $disk = Storage::disk('reports');
         $count = 0;
         foreach ($disk->allFiles() as $path) {
-            if (! preg_match('~^(?:\.incoming|[0-9]+/[0-9]+|profiles/[0-9]+/[0-9]+)/[0-9a-f-]{36}\.(?:jpg|m4a)$~', $path) || $disk->lastModified($path) >= now()->subDay()->getTimestamp()) {
+            $ownerTenant = (int) explode('/', $path)[str_starts_with($path, 'profiles/') ? 1 : 0];
+            if (! preg_match('~^(?:(?:\.incoming|[0-9]+/[0-9]+)/[0-9a-f-]{36}\.(?:jpg|m4a|video)|profiles/[0-9]+/[0-9]+/[0-9a-f-]{36}\.jpg|[0-9]+/[0-9]+/video-[0-9a-f-]{36}/(?:playback\.mp4|speech\.m4a|frame-[0-5]\.jpg))$~', $path) || $disk->lastModified($path) >= now()->subDay()->getTimestamp()) {
                 continue;
             }
-            if (str_starts_with($path, 'profiles/')) {
-                $profileTenant = (int) explode('/', $path)[1];
-                if (Membership::query()->where('tenant_id', $profileTenant)->where('profile_photo_path', $path)->exists()) {
+            if (! str_starts_with($path, '.incoming/')) {
+                if ($ownerTenant < 1) {
                     continue;
                 }
-            }
-            $tenantId = (int) explode('/', $path)[0];
-            if (! str_starts_with($path, '.incoming/') && (ReportMedia::query()->where('tenant_id', $tenantId)->where('path', $path)->exists() || ReportVideoAsset::query()->where('tenant_id', $tenantId)->where('path', $path)->exists())) {
-                continue;
+                // One PostgreSQL statement sees a coherent snapshot of references AND retention pins.
+                // Separate exists() calls can miss both sides of a concurrent relocation commit.
+                $references = DB::table('media_storage_moves')->select('id')->where('tenant_id', $ownerTenant)->where('local_path', $path);
+                foreach (['report_media' => 'path', 'report_video_assets' => 'path', 'memberships' => 'profile_photo_path'] as $table => $column) {
+                    $references->unionAll(DB::table($table)->select('id')->where('tenant_id', $ownerTenant)->where($column, $path));
+                }
+                if ($references->exists()) {
+                    continue;
+                }
             }
             $count++;
             if ($this->option('apply')) {
