@@ -53,6 +53,7 @@ for path in /.env /storage/private/reports/synthetic /downloads/synthetic /anyth
 done
 status=$(curl --silent --max-time 5 -H "Host: unexpected.synthetic.test" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/up")
 [[ $status == 400 ]] || { echo 'Unexpected Host was not rejected.' >&2; exit 1; }
+bash scripts/verify-production-fastcgi-headers.sh "$app_container" "http://127.0.0.1:$port"
 echo 'Production FPM/Nginx health, trusted Host, unsafe-config rejection and private-path/context checks passed.'
 
 if [[ -f apps/platform/tracking/requirements.lock ]]; then

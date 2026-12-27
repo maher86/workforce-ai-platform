@@ -61,6 +61,27 @@ The server locks one deployment per environment, validates root-only configurati
 
 Before migration: a backup failure restarts the previous services and leaves the previous manifest unchanged. From migration attempt onward: a failure stops public traffic/consumers, retains a private server log, failed manifest and recovery-required marker. It NEVER automatically downgrades a database, guesses migration reversibility or labels failed deploy as healthy. Correct the failure or explicitly review rollback compatibility. Private logs are600 and never uploaded as public CI artifacts.
 
+## Employee activation returning Nginx 502
+
+If a sanitized proxy-error classification confirms `upstream sent too big header`,
+the FastCGI response header exceeded Nginx's buffer. The web image explicitly
+allows 32 KiB response headers, with eight 16 KiB buffers and a 64 KiB busy-buffer
+limit. This preserves a finite bound for encrypted cookies and asset preload
+headers; it does not change employee authorization, request upload limits or S3.
+Release the reviewed web configuration through the normal protected delivery
+workflow. There is no schema migration or runtime-secret change for this fix.
+
+The production-image probe uses a temporary synthetic PHP responder inside its
+disposable app container. It verifies a 12 KiB header, cookie and body pass intact,
+while a 64 KiB header still returns 502, then restores the original entrypoint.
+It never installs a diagnostic application route or consumes a real invitation.
+
+After deployment, retry on the intended phone with manager assistance. A failed
+gateway response may have followed a successful server-side activation, so check
+the existing device state before issuing a fresh invitation or explicitly
+confirming transfer. Never automatically revoke devices, clear app storage,
+rotate APP_KEY or share QR tokens/cookies in troubleshooting logs.
+
 ## Rollback
 
 VPS rollback is manual, branch-restricted and Environment-protected. Supply the exact SOURCE_REVISION in the server's previous.env and explicitly acknowledge current-schema compatibility. It can deploy ONLY that recorded previous successful image set; it cannot fetch arbitrary feature code. It uses the same lock, backup and health gates. Database schema/data are not rolled back; no automatic migrate:rollback exists. If the previous code is incompatible, do not press rollback: use the rehearsed off-host restore/recovery procedure with administrator authorization and a coordinated DB/media snapshot. Preserve failed/current manifests until diagnosis. First deployment has no previous release.
