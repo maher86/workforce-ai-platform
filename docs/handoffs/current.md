@@ -2,6 +2,8 @@
 
 Date: 2026-12-27 (Asia/Dubai). Branch: codex/104-private-s3-media, based on dev ee61853. Feature PR: https://github.com/maher86/workforce-ai-platform/pull/105 (dev). First published commit: 2b951e9. Production has not been changed. Issue #104 remains open for operational acceptance.
 
+Latest CI checkpoint: run 52122577000 at 0e49590 passed backend formatting/PHPStan/PostgreSQL tests, coherent PostgreSQL+S3 recovery, Secret scan and Production delivery checks. It failed the subsequent synthetic queue probe, whose old fixture declared nonexistent audio paths. The probe now writes its own synthetic bytes with matching length/hash and removes only its generated paths in finally; actual media reads and redacted processing errors remain enforced. Exact-head CI and protected promotions are still pending.
+
 Implemented configurable new-publication local/S3 storage with durable marked references and mixed historical reads; SHA-256-verified streaming uploads without ACLs, bounded private scratch for processing/tracking/playback, authenticated ranges, retained quotas/history and source-version behavior. Added per-tenant dry-run/resumable migration, verified rollback and retention pins, coherent DB/object snapshot export and isolated restore, scratch janitor, synthetic S3 CI/Compose, root backup/schedule templates and disabled-tracking immutable-image prefetch. Authorized hard purge releases only that report's local/remote migration copies/pins. ADR0019, the runbook, safe policy templates and v1.1.0 release notes document operations/downgrade constraints. Carbon 3.15.2 -> 3.17.0 resolves the two newly reported advisories; other existing locked package versions were preserved.
 
 Actual local verification:
