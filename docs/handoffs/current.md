@@ -651,3 +651,9 @@ GitHub production/staging Environments and disabled deployment switches are conf
 
 ## Integration82 in progress
 Owner explicitly authorized promotion to main. Integrating current application0305b77 with delivery1017c6d; retain new security dependencies and disabled deployment flags. Full integrated CI and protected dev/main promotion pending. No server deployment or private-data migration.
+
+## Issue107: bounded FastCGI response headers
+
+Owner-provided sanitized production classifier confirmed one employee-route `upstream sent too big header` error and zero other proxy error classes. Branch codex/107-fastcgi-headers starts from origin/dev8bb7143 in an isolated worktree. Set FastCGI header buffer32KiB, eight16KiB buffers and64KiB busy bound. Added disposable-container regression to the existing production-image probe:12KiB synthetic header/cookie/body must pass intact,64KiB header must remain502. OPcache is reloaded only in the disposable fixture container; original index is restored. No public diagnostic route, customer credentials, database, real invitation, auth policy or S3 change.
+
+Actual local checks: original Nginx reproduced rejection of the synthetic activation response; modified source configuration passed nginx-t and12KiB/cookie/body plus64KiB overflow assertions using cached production FPM/web images and an isolated loopback Docker network. Shellcheck passed both changed probe scripts; git diff--check passed. Test containers/network were removed. This is not a full rebuild or physical phone acceptance; exact-source CI and production delivery remain pending. Tenancy review scope: only transport buffers and synthetic test fixture changed; no tenant/device authorization query or evidence path changed. After delivery inspect existing device state before fresh QR/manager-confirmed transfer; never automatically revoke/clear storage/rotateAPP_KEY. No merge or deployment at this checkpoint.
