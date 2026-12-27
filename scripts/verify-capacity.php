@@ -11,6 +11,7 @@ use App\Modules\Reporting\ReportOutput;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
@@ -28,6 +29,7 @@ $tenants = [];
 $users = [];
 $reports = [];
 $workers = [];
+$mediaPaths = [];
 $success = false;
 try {
     $work = app(ManageWorkforce::class);
@@ -40,7 +42,14 @@ try {
             $member = $work->addEmployee($owner, $tenant->id, $label.' employee '.$i);
             $users[] = $member->user_id;
             $r = Report::query()->create(['tenant_id' => $tenant->id, 'membership_id' => $member->id, 'submission_key' => Str::uuid(), 'content_hash' => str_repeat('a', 64), 'analysis_mode' => 'text']);
-            ReportMedia::query()->create(['tenant_id' => $tenant->id, 'report_id' => $r->id, 'kind' => 'audio', 'path' => $tenant->id.'/'.$r->id.'/synthetic-capacity-'.Str::uuid().'.m4a', 'mime' => 'audio/mp4', 'bytes' => 1, 'duration' => 1, 'sha256' => str_repeat('b', 64)]);
+            // Demo transcription does not decode audio, but the private processing boundary reads it.
+            $path = $tenant->id.'/'.$r->id.'/synthetic-capacity-'.Str::uuid().'.m4a';
+            $mediaPaths[] = $path;
+            $payload = 'Synthetic queue fixture; no employee recording.';
+            if (! Storage::disk('reports')->put($path, $payload)) {
+                throw new RuntimeException('Synthetic media fixture write failed');
+            }
+            ReportMedia::query()->create(['tenant_id' => $tenant->id, 'report_id' => $r->id, 'kind' => 'audio', 'path' => $path, 'mime' => 'audio/mp4', 'bytes' => strlen($payload), 'duration' => 1, 'sha256' => hash('sha256', $payload)]);
             $reports[] = $r;
         }
     }
@@ -99,6 +108,7 @@ try {
     }
     Queue::connection('redis')->clear('default');
     Queue::connection('redis')->clear(ProcessReport::TEXT_QUEUE);
+    Storage::disk('reports')->delete($mediaPaths);
     foreach ($tenants as $id) {
         DB::table('tenants')->where('id', $id)->where('name', 'like', $label.'%')->delete();
     }

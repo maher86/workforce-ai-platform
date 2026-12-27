@@ -50,9 +50,10 @@ class ReportCorrectionsTest extends TestCase
         $prepare = Mockery::mock(PrepareMedia::class);
         $prepare->shouldReceive('prepare')->andReturnUsing(function (MediaInput $input) {
             $path = '.incoming/'.Str::uuid().($input->kind === 'audio' ? '.m4a' : '.jpg');
-            Storage::disk('reports')->put($path, 'synthetic prepared fixture');
+            $contents = str_pad('synthetic prepared fixture', 100, '.');
+            Storage::disk('reports')->put($path, $contents);
 
-            return new PreparedMedia($path, $input->kind, $input->kind === 'audio' ? 'audio/mp4' : 'image/jpeg', 100, hash_file('sha256', $input->sourcePath), $input->kind === 'audio' ? 5.0 : null);
+            return new PreparedMedia($path, $input->kind, $input->kind === 'audio' ? 'audio/mp4' : 'image/jpeg', strlen($contents), hash('sha256', $contents), $input->kind === 'audio' ? 5.0 : null);
         });
         $this->app->instance(PrepareMedia::class, $prepare);
     }

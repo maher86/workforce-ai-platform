@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\MediaResponse;
 use App\Models\User;
 use App\Modules\Audit\Audit;
 use App\Modules\Identity\Membership;
@@ -26,7 +27,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -129,7 +129,7 @@ class ManagerReportController extends Controller
         Report::withTrashed()->where('tenant_id', $tenant)->findOrFail($report);
         $item = ReportMedia::query()->where('tenant_id', $tenant)->where('report_id', $report)->findOrFail($media);
 
-        return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+        return MediaResponse::file(request(), $item->path, $item->mime);
     }
 
     public function videoAsset(Request $request, int $tenant, int $report, int $media, int $asset): BinaryFileResponse
@@ -139,7 +139,7 @@ class ManagerReportController extends Controller
         ReportMedia::query()->where('tenant_id', $tenant)->where('report_id', $report)->where('kind', 'video')->findOrFail($media);
         $item = ReportVideoAsset::query()->where('tenant_id', $tenant)->where('report_id', $report)->where('media_id', $media)->where('kind', '!=', 'audio')->findOrFail($asset);
 
-        return response()->file(Storage::disk('reports')->path($item->path), ['Content-Type' => $item->mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+        return MediaResponse::file(request(), $item->path, $item->mime);
     }
 
     public function review(Request $request, int $tenant, int $report, ReviewReport $review): RedirectResponse

@@ -17,7 +17,16 @@ set +a
 command -v restic >/dev/null
 [[ -f $dir/current.env ]] || exit 1
 scratch=$(mktemp -d)
-trap 'rm -f "$scratch/database.dump" "$scratch/result.json"; rmdir "$scratch"' EXIT
+media_snapshot=''
+storage=''
+cleanup() {
+ rm -f "$scratch/database.dump" "$scratch/result.json"
+ rmdir "$scratch"
+ if [[ -n $media_snapshot && $media_snapshot == "$storage/app/private/backup-media."* && -d $media_snapshot ]]; then
+  rm -rf -- "$media_snapshot"
+ fi
+}
+trap cleanup EXIT
  # Container variables intentionally stay literal in the host shell.
 # shellcheck disable=SC2016
 docker compose --project-name "workforce-$target" --project-directory "$dir" --env-file "$dir/stack.env" --env-file "$dir/current.env" -f "$dir/compose.yaml" \
@@ -25,6 +34,13 @@ docker compose --project-name "workforce-$target" --project-directory "$dir" --e
 [[ -s $scratch/database.dump ]] || exit 1
 storage=$(docker volume inspect --format '{{.Mountpoint}}' "workforce-${target}_storage")
 [[ $storage == /var/lib/docker/volumes/*/_data && -d $storage/app ]] || exit 1
+# Export *all* DB-referenced bytes, regardless of the current default backend. An unavailable
+# remote object fails the entire backup. Writers stay stopped until the restic snapshot ends.
+media_snapshot=$(mktemp -d "$storage/app/private/backup-media.XXXXXX")
+chown --reference="$storage/app/private" "$media_snapshot"
+docker compose --project-name "workforce-$target" --project-directory "$dir" --env-file "$dir/stack.env" --env-file "$dir/current.env" -f "$dir/compose.yaml" \
+ exec -T app php artisan reports:media-snapshot "/var/www/html/storage/app/private/${media_snapshot##*/}"
+[[ -s $media_snapshot/complete ]] || exit 1
 # Includes encrypted server configuration for APP_KEY recovery; protect repository keys separately.
 restic backup "$scratch/database.dump" "$storage/app" "$dir/runtime.env" "$dir/database.env" "$dir/stack.env" "$dir/current.env" \
  --host "workforce-$target" --tag pre-deployment --json > "$scratch/result.json"
