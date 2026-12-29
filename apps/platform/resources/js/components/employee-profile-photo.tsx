@@ -64,6 +64,7 @@ export default function EmployeeProfilePhoto({
                         type="button"
                         aria-label={t('إضافة أو تحديث صورتي الشخصية')}
                         disabled={busy}
+                        aria-busy={busy}
                         className="employee-avatar-trigger"
                     >
                         <span className="employee-avatar-photo">
