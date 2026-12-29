@@ -118,7 +118,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
 }
-.employee-app button.employee-capture-action {
+.employee-capture-action {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -132,6 +132,9 @@
     color: var(--employee-ink, #172b46);
     border: 1px solid transparent;
     cursor: pointer;
+}
+.employee-app button.employee-capture-action {
+    min-height: 88px;
 }
 .employee-capture-audio {
     color: var(--employee-orange, #ce591d);
