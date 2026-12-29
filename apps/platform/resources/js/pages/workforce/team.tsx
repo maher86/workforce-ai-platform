@@ -4,7 +4,6 @@ import {
     LogOut,
     Plus,
     QrCode,
-    Smartphone,
     Users,
     ShieldCheck,
     Search,
@@ -14,6 +13,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import ManagerLanguageSwitch from '@/components/manager-language-switch';
 import EmployeeProfileEditor from '@/components/employee-profile-editor';
+import EmployeeAppDownload from '@/components/employee-app-download';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -215,15 +215,7 @@ export default function Team({
                             </p>
                         </div>
                         <div className="team-toolbar flex flex-wrap items-center gap-2">
-                            <a
-                                href={androidDownloadUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-2 rounded-xl border px-4 py-3 text-sm"
-                            >
-                                <Smartphone size={18} />
-                                {t('تنزيل تطبيق Android')}
-                            </a>
+                            <EmployeeAppDownload url={androidDownloadUrl} />
                             <Button
                                 type="button"
                                 onClick={() => setShowAdd(!showAdd)}
@@ -808,17 +800,10 @@ export default function Team({
                             )}
                             <ol className="space-y-3 text-start text-sm text-slate-600">
                                 <li>
-                                    <a
-                                        href={androidDownloadUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="font-semibold text-orange-700"
-                                    >
-                                        1.{' '}
-                                        {t(
-                                            'ثبّت تطبيق Android على هاتف الموظف.',
-                                        )}
-                                    </a>
+                                    <EmployeeAppDownload
+                                        url={androidDownloadUrl}
+                                        compact
+                                    />
                                 </li>
                                 <li>
                                     2.{' '}

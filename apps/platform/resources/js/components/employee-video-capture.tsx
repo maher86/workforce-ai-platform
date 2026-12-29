@@ -6,6 +6,8 @@ import { captureNativeVideo } from '@/lib/native-video';
 import type { NativeVideoBridge } from '@/lib/native-video';
 import { openMicrophone } from '@/lib/voice-recorder';
 import { validateVideoFile, videoTime } from '@/lib/video';
+import { CaptureAction } from '@/components/employee-controls';
+import { useUiLocale } from '@/hooks/use-ui-locale';
 
 const native = registerPlugin<NativeVideoBridge>('WorkforceVideo');
 
@@ -20,6 +22,7 @@ export default function EmployeeVideoCapture({
     onBusy: (value: boolean) => void;
     onError: (message: string) => void;
 }) {
+    const { t } = useUiLocale();
     const [open, setOpen] = useState(false);
     const [seconds, setSeconds] = useState(0);
     const [recording, setRecording] = useState(false);
@@ -198,27 +201,25 @@ export default function EmployeeVideoCapture({
     };
     return (
         <>
-            <button
-                type="button"
+            <CaptureAction
                 disabled={disabled}
-                aria-label="تسجيل فيديو"
+                label={t('تسجيل فيديو')}
                 onClick={() => {
                     void capture();
                 }}
-                className="workforce-action workforce-camera"
             >
-                <Video size={48} strokeWidth={1.6} />
-            </button>
+                <Video size={32} strokeWidth={1.8} />
+            </CaptureAction>
             {open && (
                 <div
                     role="dialog"
                     aria-modal="true"
-                    aria-label="تسجيل فيديو"
+                    aria-label={t('تسجيل فيديو')}
                     className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-slate-950 p-4 text-white"
                 >
                     <button
                         type="button"
-                        aria-label="إلغاء الفيديو"
+                        aria-label={t('إلغاء الفيديو')}
                         className="absolute end-5 top-5 grid size-12 place-items-center rounded-full bg-white/15"
                         onClick={() => pending.current?.abort()}
                     >
@@ -237,7 +238,7 @@ export default function EmployeeVideoCapture({
                     <button
                         type="button"
                         disabled={!recording}
-                        aria-label="إيقاف الفيديو"
+                        aria-label={t('إيقاف الفيديو')}
                         onClick={() => {
                             if (recorder.current?.state === 'recording')
                                 recorder.current.stop();

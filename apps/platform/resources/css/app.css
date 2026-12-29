@@ -5,6 +5,7 @@
 @import './welcome.css';
 @import './workflow-story.css';
 @import './employee-activation.css';
+@import './employee-app.css';
 
 .video-tracking-stage:fullscreen {
     width: 100%;

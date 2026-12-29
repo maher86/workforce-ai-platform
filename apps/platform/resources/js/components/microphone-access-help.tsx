@@ -1,3 +1,4 @@
+import { useUiLocale } from '@/hooks/use-ui-locale';
 import { AudioLines, Mic, Settings2, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { readMicrophonePermission } from '@/lib/microphone-permission';
@@ -17,6 +18,7 @@ export default function MicrophoneAccessHelp({
     browserBusy: boolean;
     busy: boolean;
 }) {
+    const { t } = useUiLocale();
     const [permission, setPermission] =
         useState<MicrophonePermission>('unknown');
     const [help, setHelp] = useState(false);
@@ -38,14 +40,14 @@ export default function MicrophoneAccessHelp({
     if (inAndroidApp())
         return (
             <section
-                aria-label="مساعدة تسجيل الصوت في التطبيق"
+                aria-label={t('مساعدة تسجيل الصوت في التطبيق')}
                 className="flex items-center gap-3"
             >
                 <button
                     type="button"
                     disabled={busy || browserBusy}
                     onClick={onRetry}
-                    aria-label="إعادة محاولة التسجيل"
+                    aria-label={t('إعادة محاولة التسجيل')}
                     className="workforce-action workforce-record flex-1"
                 >
                     <Mic size={48} />
@@ -53,7 +55,7 @@ export default function MicrophoneAccessHelp({
                 <button
                     type="button"
                     disabled={busy || browserBusy}
-                    aria-label="فتح إعدادات إذن الميكروفون للتطبيق"
+                    aria-label={t('فتح إعدادات إذن الميكروفون للتطبيق')}
                     className="workforce-icon"
                     onClick={() => {
                         void nativeDevice
@@ -73,13 +75,13 @@ export default function MicrophoneAccessHelp({
         );
     return (
         <section
-            aria-label="المساعدة في السماح بالميكروفون"
+            aria-label={t('المساعدة في السماح بالميكروفون')}
             className="space-y-4"
         >
             <div className="flex items-stretch gap-3">
                 <button
                     type="button"
-                    aria-label="تسجيل الصوت بمسجل الهاتف"
+                    aria-label={t('تسجيل الصوت بمسجل الهاتف')}
                     disabled={busy}
                     onClick={onCapture}
                     className="flex min-h-24 flex-1 items-center justify-center gap-4 rounded-3xl border border-orange-300 bg-gradient-to-br from-orange-400 to-orange-600 p-4 text-white shadow-md disabled:opacity-50"
@@ -91,7 +93,7 @@ export default function MicrophoneAccessHelp({
                     <button
                         type="button"
                         className="workforce-icon"
-                        aria-label="محاولة التسجيل داخل المتصفح"
+                        aria-label={t('محاولة التسجيل داخل المتصفح')}
                         disabled={busy || browserBusy}
                         onClick={onRetry}
                     >
@@ -100,7 +102,7 @@ export default function MicrophoneAccessHelp({
                     <button
                         type="button"
                         className="workforce-icon"
-                        aria-label="إرشادات الميكروفون للمدير"
+                        aria-label={t('إرشادات الميكروفون للمدير')}
                         aria-expanded={help}
                         onClick={() => setHelp(!help)}
                     >
@@ -109,7 +111,7 @@ export default function MicrophoneAccessHelp({
                     <button
                         type="button"
                         className="workforce-icon"
-                        aria-label="اختيار ملف صوتي بدل التسجيل المباشر"
+                        aria-label={t('اختيار ملف صوتي بدل التسجيل المباشر')}
                         disabled={busy}
                         onClick={onUpload}
                     >

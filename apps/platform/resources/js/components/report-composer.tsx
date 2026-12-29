@@ -9,9 +9,11 @@ import {
     AudioLines,
     LoaderCircle,
     WifiOff,
-    Settings2,
+    MoreHorizontal,
+    Paperclip,
     X,
     Film,
+    Check,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -34,6 +36,23 @@ import {
     nativeVoiceFailure,
 } from '@/lib/android-device';
 import { startNativeVoice } from '@/lib/native-voice-session';
+import { useUiLocale } from '@/hooks/use-ui-locale';
+import {
+    CaptureAction,
+    EmployeeIconButton,
+} from '@/components/employee-controls';
+import {
+    Dialog,
+    DialogContent,
+    DialogTitle,
+    DialogDescription,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     startVoiceRecorder,
     voiceAvailability,
@@ -63,6 +82,7 @@ export default function ReportComposer({
     onSaved?: () => void;
     settings?: { open: boolean; onClose: () => void; content: ReactNode };
 } = {}) {
+    const { t, direction } = useUiLocale();
     const { employeeUploadScope } = usePage<{
         employeeUploadScope: string | null;
     }>().props;
@@ -470,25 +490,28 @@ export default function ReportComposer({
     };
 
     return (
-        <section className="w-full space-y-5" aria-label="إرسال تقرير">
-            {optionsOpen && (
-                <section
+        <section className="employee-composer" aria-label={t('إرسال تقرير')}>
+            <Dialog
+                open={optionsOpen}
+                onOpenChange={(open) => {
+                    if (!open) closeOptions();
+                }}
+            >
+                <DialogContent
+                    dir={direction}
                     id={settings ? 'employee-device-settings' : undefined}
-                    aria-label="إعدادات الجهاز والتسجيل"
-                    className="space-y-4 rounded-3xl border border-orange-200 bg-white p-4 shadow-sm"
+                    className="employee-settings"
                 >
+                    <DialogTitle>
+                        {t('خيارات التسجيل ومساعدة المدير')}
+                    </DialogTitle>
+                    <DialogDescription className="sr-only">
+                        {t('إعدادات الجهاز والتسجيل')}
+                    </DialogDescription>
                     <div className="flex items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-3">
                             {settings?.content}
                         </div>
-                        <button
-                            type="button"
-                            className="workforce-icon"
-                            aria-label="إغلاق الإعدادات"
-                            onClick={closeOptions}
-                        >
-                            <X />
-                        </button>
                     </div>
                     <MicrophoneAccessHelp
                         busy={recording || editingBusy}
@@ -499,10 +522,10 @@ export default function ReportComposer({
                         onCapture={captureOnPhone}
                         onUpload={() => audioInput.current?.click()}
                     />
-                </section>
-            )}
-            <div className="grid grid-cols-3 gap-3">
-                <button
+                </DialogContent>
+            </Dialog>
+            <div className="employee-capture-grid">
+                <CaptureAction
                     disabled={
                         openingMic ||
                         editingBusy ||
@@ -511,35 +534,36 @@ export default function ReportComposer({
                         Boolean(video) ||
                         retained.some((item) => item.kind === 'video')
                     }
-                    aria-label={recording ? 'إيقاف التسجيل' : 'تسجيل صوت'}
+                    label={t(recording ? 'إيقاف التسجيل' : 'تسجيل صوت')}
+                    aria-pressed={recording}
+                    aria-busy={openingMic || readingAudio}
                     onClick={() => {
                         void record();
                     }}
-                    className={`workforce-action workforce-record relative ${recording ? 'is-recording' : ''}`}
+                    className={`employee-capture-audio ${recording ? 'is-recording' : ''}`}
                 >
                     {openingMic || readingAudio ? (
-                        <LoaderCircle size={56} className="animate-spin" />
+                        <LoaderCircle size={32} className="animate-spin" />
                     ) : recording ? (
-                        <Square size={56} />
+                        <Square size={30} fill="currentColor" />
                     ) : (
-                        <Mic size={64} strokeWidth={1.6} />
+                        <Mic size={34} strokeWidth={1.8} />
                     )}
                     {recording && (
-                        <span className="text-sm tabular-nums" dir="ltr">
+                        <span className="employee-record-timer" dir="ltr">
                             {seconds} / 180
                         </span>
                     )}
-                </button>
-                <button
+                </CaptureAction>
+                <CaptureAction
                     disabled={
                         recording || openingMic || editingBusy || videoBusy
                     }
-                    aria-label="التقاط صورة"
+                    label={t('التقاط صورة')}
                     onClick={() => camera.current?.click()}
-                    className="workforce-action workforce-camera"
                 >
-                    <Camera size={56} />
-                </button>
+                    <Camera size={32} strokeWidth={1.8} />
+                </CaptureAction>
                 <EmployeeVideoCapture
                     key={employeeUploadScope ?? 'none'}
                     disabled={
@@ -612,60 +636,97 @@ export default function ReportComposer({
                     });
                 }}
             />
-            <div className="flex justify-center gap-4">
-                <button
-                    type="button"
-                    aria-label="رفع فيديو"
-                    disabled={
-                        recording || openingMic || editingBusy || videoBusy
-                    }
-                    className="workforce-icon"
-                    onClick={() => videoInput.current?.click()}
-                >
-                    <Film />
-                </button>
-                <button
-                    disabled={
-                        recording || openingMic || editingBusy || videoBusy
-                    }
-                    aria-label="اختيار صور من المعرض"
-                    className="workforce-icon"
-                    onClick={() => gallery.current?.click()}
-                >
-                    <ImagePlus />
-                </button>
-                <button
-                    disabled={
-                        recording ||
-                        openingMic ||
-                        editingBusy ||
-                        videoBusy ||
-                        Boolean(video) ||
-                        retained.some((item) => item.kind === 'video')
-                    }
-                    aria-label="رفع تسجيل صوتي"
-                    className="workforce-icon"
-                    onClick={() => audioInput.current?.click()}
-                >
-                    <AudioLines />
-                </button>
-                {!settings && (
-                    <button
-                        type="button"
-                        disabled={recording || editingBusy}
-                        aria-label="خيارات التسجيل ومساعدة المدير"
-                        aria-expanded={optionsOpen}
-                        className="workforce-icon"
-                        onClick={() => setRecordingHelp(!recordingHelp)}
+            <div className="employee-composer-toolbar">
+                <DropdownMenu dir={direction}>
+                    <DropdownMenuTrigger asChild>
+                        <EmployeeIconButton
+                            aria-label={t('إرفاق ملف من الهاتف')}
+                            title={t('إرفاق ملف من الهاتف')}
+                            disabled={
+                                recording ||
+                                openingMic ||
+                                editingBusy ||
+                                videoBusy
+                            }
+                        >
+                            <Paperclip size={20} />
+                        </EmployeeIconButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        align="start"
+                        className="employee-menu"
                     >
-                        <Settings2 />
-                    </button>
-                )}
+                        <DropdownMenuItem
+                            disabled={
+                                recording ||
+                                openingMic ||
+                                editingBusy ||
+                                videoBusy
+                            }
+                            onSelect={() => videoInput.current?.click()}
+                        >
+                            <Film />
+                            {t('رفع فيديو')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            disabled={
+                                recording ||
+                                openingMic ||
+                                editingBusy ||
+                                videoBusy
+                            }
+                            onSelect={() => gallery.current?.click()}
+                        >
+                            <ImagePlus />
+                            {t('اختيار صور من المعرض')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            disabled={
+                                recording ||
+                                openingMic ||
+                                editingBusy ||
+                                videoBusy ||
+                                Boolean(video) ||
+                                retained.some((item) => item.kind === 'video')
+                            }
+                            onSelect={() => audioInput.current?.click()}
+                        >
+                            <AudioLines />
+                            {t('رفع تسجيل صوتي')}
+                        </DropdownMenuItem>
+                        {!settings && (
+                            <DropdownMenuItem
+                                disabled={recording || editingBusy}
+                                onSelect={() => setRecordingHelp(true)}
+                            >
+                                <MoreHorizontal />
+                                {t('خيارات التسجيل ومساعدة المدير')}
+                            </DropdownMenuItem>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <div className="employee-selection-count" aria-live="polite">
+                    {images.length > 0 && (
+                        <span
+                            aria-label={t('الصور المرفقة: {count}', {
+                                count: images.length,
+                            })}
+                        >
+                            <ImagePlus size={16} aria-hidden="true" />
+                            {images.length}/3
+                        </span>
+                    )}
+                    {(audio || video) && (
+                        <span role="img" aria-label={t('جاهز للمعاينة')}>
+                            <Check size={17} />
+                        </span>
+                    )}
+                </div>
                 {openingMic && (
                     <button
                         type="button"
-                        aria-label="إلغاء انتظار الميكروفون"
-                        className="workforce-icon text-red-600"
+                        aria-label={t('إلغاء انتظار الميكروفون')}
+                        className="employee-tool employee-danger"
                         onClick={() => microphoneRequest.current?.abort()}
                     >
                         <X />
@@ -686,7 +747,7 @@ export default function ReportComposer({
                             />
                             <button
                                 type="button"
-                                aria-label="استبدال التسجيل الحالي"
+                                aria-label={t('استبدال التسجيل الحالي')}
                                 className="shrink-0 rounded-full p-3 text-red-600"
                                 disabled={
                                     recording || openingMic || editingBusy
@@ -711,12 +772,12 @@ export default function ReportComposer({
                             <div key={item.id} className="relative">
                                 <img
                                     src={`/employee/reports/${edit.id}/media/${item.id}`}
-                                    alt="صورة مرفقة"
+                                    alt={t('صورة مرفقة')}
                                     className="aspect-square w-full rounded-2xl object-cover"
                                 />
                                 <button
                                     type="button"
-                                    aria-label="إزالة الصورة من التقرير"
+                                    aria-label={t('إزالة الصورة من التقرير')}
                                     className="absolute top-1 right-1 rounded-full bg-white p-2 text-red-600"
                                     onClick={() =>
                                         setRetained(
@@ -738,7 +799,7 @@ export default function ReportComposer({
                     <div className="flex justify-center gap-3">
                         <button
                             type="button"
-                            aria-label="حذف الفيديو قبل الإرسال"
+                            aria-label={t('حذف الفيديو قبل الإرسال')}
                             disabled={videoBusy || editingBusy}
                             className="workforce-icon"
                             onClick={() => setVideo(null)}
@@ -759,7 +820,7 @@ export default function ReportComposer({
                             />
                             <button
                                 type="button"
-                                aria-label="إزالة الفيديو من التقرير"
+                                aria-label={t('إزالة الفيديو من التقرير')}
                                 className="workforce-icon"
                                 onClick={() =>
                                     setRetained((items) =>
@@ -776,12 +837,12 @@ export default function ReportComposer({
                     ))}
             {audioUrl && (
                 <div
-                    aria-label="معاينة التسجيل قبل الإرسال"
+                    aria-label={t('معاينة التسجيل قبل الإرسال')}
                     className="flex w-full min-w-0 items-center gap-2 rounded-2xl border border-white bg-white/80 p-3"
                 >
                     <VoicePlayback src={audioUrl} />
                     <button
-                        aria-label="حذف التسجيل قبل الإرسال"
+                        aria-label={t('حذف التسجيل قبل الإرسال')}
                         disabled={recording || openingMic || editingBusy}
                         onClick={() => setAudio(null)}
                         className="p-3"
@@ -790,37 +851,43 @@ export default function ReportComposer({
                     </button>
                 </div>
             )}
-            <div className="grid grid-cols-3 gap-2">
-                {previews.map((url, index) => (
-                    <div key={url} className="relative">
-                        <img
-                            src={url}
-                            alt={`صورة مرفقة ${index + 1}`}
-                            className="aspect-square w-full rounded-xl object-cover"
-                        />
-                        <button
-                            aria-label={`حذف الصورة ${index + 1}`}
-                            className="absolute top-1 right-1 rounded-full bg-white p-2 text-red-700"
-                            onClick={() =>
-                                setImages(
-                                    images.filter(
-                                        (_, position) => position !== index,
-                                    ),
-                                )
-                            }
-                        >
-                            <Trash2 size={20} />
-                        </button>
-                    </div>
-                ))}
-            </div>
+            {previews.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                    {previews.map((url, index) => (
+                        <div key={url} className="relative">
+                            <img
+                                src={url}
+                                alt={t('صورة مرفقة {index}', {
+                                    index: index + 1,
+                                })}
+                                className="aspect-square w-full rounded-xl object-cover"
+                            />
+                            <button
+                                aria-label={t('حذف الصورة {index}', {
+                                    index: index + 1,
+                                })}
+                                className="absolute top-1 right-1 rounded-full bg-white p-2 text-red-700"
+                                onClick={() =>
+                                    setImages(
+                                        images.filter(
+                                            (_, position) => position !== index,
+                                        ),
+                                    )
+                                }
+                            >
+                                <Trash2 size={20} />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
             {!online && (
                 <p
                     role="alert"
                     className="flex items-center justify-center gap-3 rounded-xl bg-amber-100 p-4"
                 >
                     <WifiOff />
-                    لا يوجد اتصال. احتفظ بالصفحة مفتوحة.
+                    {t('لا يوجد اتصال. احتفظ بالصفحة مفتوحة.')}
                 </p>
             )}
             {error && (
@@ -828,7 +895,7 @@ export default function ReportComposer({
                     role="alert"
                     className="space-y-3 rounded-xl bg-red-100 p-4 text-red-900"
                 >
-                    <p>{error}</p>
+                    <p>{t(error)}</p>
                 </div>
             )}
             {!optionsOpen && /\[MIC-[A-Z-]+\]$/.test(error) && (
@@ -858,11 +925,11 @@ export default function ReportComposer({
                 onClick={() => {
                     send();
                 }}
-                aria-label="إرسال التقرير"
+                aria-label={t('إرسال التقرير')}
                 aria-busy={uploadPending(upload)}
                 className="workforce-send"
             >
-                <Send size={42} strokeWidth={1.6} />
+                <Send size={24} strokeWidth={1.8} />
             </button>
             {images.length > 0 &&
                 !audio &&
@@ -874,7 +941,7 @@ export default function ReportComposer({
                         role="alert"
                         className="rounded-xl bg-amber-100 p-3 text-amber-950"
                     >
-                        أضف تسجيلًا صوتيًا أو فيديو لإرسال هذه الصور.
+                        {t('أضف تسجيلًا صوتيًا أو فيديو لإرسال هذه الصور.')}
                     </p>
                 )}
         </section>
