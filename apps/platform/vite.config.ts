@@ -35,6 +35,7 @@ export default defineConfig({
     },
     lint: {
         ignorePatterns: [
+            '.preview/**',
             'vendor/**',
             'node_modules/**',
             'public/**',
@@ -58,6 +59,7 @@ export default defineConfig({
         singleAttributePerLine: false,
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
+            '.preview/**',
             '.github/**',
             'composer.json',
             'resources/js/components/ui/*',

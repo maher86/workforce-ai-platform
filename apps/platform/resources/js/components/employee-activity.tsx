@@ -40,7 +40,7 @@ function Day({
     scope: string | null;
     refreshKey: string;
 }) {
-    const { t } = useUiLocale();
+    const { t, locale } = useUiLocale();
     const [reports, setReports] = useState<ReportItem[]>([]);
     const [loaded, setLoaded] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -134,13 +134,19 @@ function Day({
                 <span className="flex items-center gap-3">
                     <CalendarDays size={20} />
                     <time dateTime={day} className="tabular-nums">
-                        {day.split('-').reverse().join(' / ')}
+                        {new Intl.DateTimeFormat(
+                            locale === 'ar' ? 'ar-AE' : 'en-GB',
+                            {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                                timeZone: 'Asia/Dubai',
+                            },
+                        ).format(new Date(`${day}T12:00:00Z`))}
                     </time>
                 </span>
                 <span className="flex items-center gap-3">
-                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">
-                        {total}
-                    </span>
+                    <span className="employee-day-total text-xs">{total}</span>
                     <ChevronDown
                         size={19}
                         className="transition-transform group-open:rotate-180"
@@ -155,7 +161,9 @@ function Day({
                     >
                         <Link
                             href={`/employee/reports/${report.id}`}
-                            aria-label={`فتح التقرير ${report.id}`}
+                            aria-label={t('فتح التقرير {id}', {
+                                id: report.id,
+                            })}
                             className="flex shrink-0 items-center gap-1.5 rounded-xl p-1 text-slate-500"
                         >
                             <Clock3 size={13} />
@@ -186,7 +194,9 @@ function Day({
                                     (item) => item.kind === 'video',
                                 )
                                     ? `${t('فيديو التقرير')} ${report.id}`
-                                    : `صور وتفاصيل التقرير ${report.id}`
+                                    : t('صور وتفاصيل التقرير {id}', {
+                                          id: report.id,
+                                      })
                             }
                             className="flex shrink-0 items-center gap-1"
                         >
@@ -214,7 +224,7 @@ function Day({
                                     <img
                                         key={item.id}
                                         src={`/employee/reports/${report.id}/media/${item.id}`}
-                                        alt="صورة مرفقة بالتقرير"
+                                        alt={t('صورة مرفقة بالتقرير')}
                                         loading="lazy"
                                         className="h-11 w-12 rounded-lg object-cover"
                                     />
@@ -226,7 +236,7 @@ function Day({
                         <span
                             role="img"
                             aria-label={report.status}
-                            className="mr-auto px-1"
+                            className="ms-auto px-1"
                         >
                             {report.status === 'ready' ? (
                                 <CheckCircle2
@@ -251,7 +261,7 @@ function Day({
                     <button
                         type="button"
                         className="workforce-icon h-9 w-9"
-                        aria-label="تحديث تقارير اليوم"
+                        aria-label={t('تحديث تقارير اليوم')}
                         disabled={busy}
                         onClick={() => void load()}
                     >
@@ -264,7 +274,7 @@ function Day({
                         <button
                             type="button"
                             className="workforce-icon h-9 w-9"
-                            aria-label="تحميل بقية تقارير اليوم"
+                            aria-label={t('تحميل بقية تقارير اليوم')}
                             disabled={busy}
                             onClick={() => void load(next)}
                         >
@@ -291,6 +301,7 @@ export default function EmployeeActivity({
     days: DayPages;
     endpoint?: string;
 }) {
+    const { t, direction } = useUiLocale();
     const progress = useReportProgress();
     const refreshKey = progress.reports
         .filter((report) => !processingReport(report))
@@ -304,10 +315,10 @@ export default function EmployeeActivity({
         <div className="space-y-3">
             {days.data.length === 0 && (
                 <div
-                    className="flex justify-center rounded-3xl border border-dashed border-slate-300 py-10 text-slate-300"
-                    aria-label="لا توجد تقارير بعد"
+                    className="employee-empty"
+                    aria-label={t('لا توجد تقارير بعد')}
                 >
-                    <FileAudio size={45} strokeWidth={1.2} />
+                    <FileAudio size={30} strokeWidth={1.5} />
                 </div>
             )}
             {days.data.map((day) => (
@@ -319,36 +330,51 @@ export default function EmployeeActivity({
                     refreshKey={refreshKey}
                 />
             ))}
-            <nav
-                aria-label="صفحات أيام التقارير"
-                className="flex justify-center gap-3"
-            >
-                {days.links.map(
-                    (link, index) =>
-                        link.url && (
-                            <Link
-                                key={index}
-                                href={link.url}
-                                aria-label={
-                                    index === 0
-                                        ? 'أيام أحدث'
-                                        : index === days.links.length - 1
-                                          ? 'أيام أقدم'
-                                          : `صفحة ${link.label}`
-                                }
-                                className={`workforce-icon ${link.active ? 'border-orange-400 text-orange-600' : ''}`}
-                            >
-                                {index === 0 ? (
-                                    <ArrowRight size={18} />
-                                ) : index === days.links.length - 1 ? (
-                                    <ArrowLeft size={18} />
-                                ) : (
-                                    link.label
-                                )}
-                            </Link>
-                        ),
-                )}
-            </nav>
+            {days.links.filter((link) => link.url).length > 1 && (
+                <nav
+                    aria-label={t('صفحات أيام التقارير')}
+                    className="flex justify-center gap-3"
+                >
+                    {days.links.map(
+                        (link, index) =>
+                            link.url && (
+                                <Link
+                                    key={index}
+                                    href={link.url}
+                                    aria-current={
+                                        link.active ? 'page' : undefined
+                                    }
+                                    aria-label={
+                                        index === 0
+                                            ? t('أيام أحدث')
+                                            : index === days.links.length - 1
+                                              ? t('أيام أقدم')
+                                              : t('صفحة {page}', {
+                                                    page: link.label,
+                                                })
+                                    }
+                                    className={`workforce-icon ${link.active ? 'border-orange-400 text-orange-600' : ''}`}
+                                >
+                                    {index === 0 ? (
+                                        direction === 'rtl' ? (
+                                            <ArrowRight size={18} />
+                                        ) : (
+                                            <ArrowLeft size={18} />
+                                        )
+                                    ) : index === days.links.length - 1 ? (
+                                        direction === 'rtl' ? (
+                                            <ArrowLeft size={18} />
+                                        ) : (
+                                            <ArrowRight size={18} />
+                                        )
+                                    ) : (
+                                        link.label
+                                    )}
+                                </Link>
+                            ),
+                    )}
+                </nav>
+            )}
         </div>
     );
 }

@@ -4,17 +4,29 @@ import {
     CircleUserRound,
     ImagePlus,
     LoaderCircle,
-    X,
+    Settings2,
+    Languages,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useUiLocale } from '@/hooks/use-ui-locale';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export default function EmployeeProfilePhoto({
     url,
     name,
+    onOptions,
 }: {
     url: string | null;
     name: string;
+    onOptions?: () => void;
 }) {
+    const { t, locale, direction } = useUiLocale();
     const camera = useRef<HTMLInputElement>(null);
     const gallery = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
@@ -23,7 +35,7 @@ export default function EmployeeProfilePhoto({
     const upload = (file?: File) => {
         if (!file || busy) return;
         if (file.size > 4 * 1024 * 1024) {
-            setError('الصورة أكبر من 4MB.');
+            setError(t('الصورة أكبر من 4MB.'));
             return;
         }
         setError('');
@@ -38,74 +50,85 @@ export default function EmployeeProfilePhoto({
                 onError: (errors) =>
                     setError(
                         Object.values(errors)[0] ||
-                            'تعذّر حفظ الصورة. أعد المحاولة.',
+                            t('تعذّر حفظ الصورة. أعد المحاولة.'),
                     ),
                 onFinish: () => setBusy(false),
             },
         );
     };
     return (
-        <section
-            aria-label="صورتي الشخصية"
-            className="relative flex flex-col items-center"
-        >
-            <div className="relative">
-                <div className="profile-portrait">
-                    {url ? (
-                        <img
-                            src={url}
-                            alt={`صورة ${name}`}
-                            className="h-full w-full object-cover"
-                        />
-                    ) : (
-                        <CircleUserRound size={84} strokeWidth={1.2} />
-                    )}
-                </div>
-                <button
-                    type="button"
-                    aria-label="إضافة أو تحديث صورتي الشخصية"
-                    aria-expanded={open}
-                    disabled={busy}
-                    className="profile-camera"
-                    onClick={() => setOpen(!open)}
-                >
-                    {busy ? (
-                        <LoaderCircle className="animate-spin" size={21} />
-                    ) : (
-                        <Camera size={21} />
-                    )}
-                </button>
-            </div>
-            {open && (
-                <div className="absolute top-full z-20 mt-3 flex gap-2 rounded-2xl border border-white bg-white p-2 shadow-xl">
+        <section aria-label={t('صورتي الشخصية')} className="employee-avatar">
+            <DropdownMenu open={open} onOpenChange={setOpen} dir={direction}>
+                <DropdownMenuTrigger asChild>
                     <button
                         type="button"
-                        className="workforce-icon"
-                        aria-label="التقاط صورتي بالكاميرا"
+                        aria-label={t('إضافة أو تحديث صورتي الشخصية')}
                         disabled={busy}
-                        onClick={() => camera.current?.click()}
+                        aria-busy={busy}
+                        className="employee-avatar-trigger"
+                    >
+                        <span className="employee-avatar-photo">
+                            {url ? (
+                                <img
+                                    src={url}
+                                    alt={t('صورة {name}', { name })}
+                                    className="h-full w-full object-cover"
+                                />
+                            ) : (
+                                <CircleUserRound size={34} strokeWidth={1.5} />
+                            )}
+                        </span>
+                        <span
+                            className="employee-avatar-camera"
+                            aria-hidden="true"
+                        >
+                            {busy ? (
+                                <LoaderCircle
+                                    className="animate-spin"
+                                    size={12}
+                                />
+                            ) : (
+                                <Camera size={12} />
+                            )}
+                        </span>
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="employee-menu">
+                    <DropdownMenuItem
+                        disabled={busy}
+                        onSelect={() => camera.current?.click()}
                     >
                         <Camera />
-                    </button>
-                    <button
-                        type="button"
-                        className="workforce-icon"
-                        aria-label="اختيار صورتي من المعرض"
+                        {t('التقاط صورتي بالكاميرا')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                         disabled={busy}
-                        onClick={() => gallery.current?.click()}
+                        onSelect={() => gallery.current?.click()}
                     >
                         <ImagePlus />
-                    </button>
-                    <button
-                        type="button"
-                        className="workforce-icon"
-                        aria-label="إغلاق خيارات الصورة"
-                        onClick={() => setOpen(false)}
+                        {t('اختيار صورتي من المعرض')}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {onOptions && (
+                        <DropdownMenuItem onSelect={onOptions}>
+                            <Settings2 />
+                            {t('خيارات التسجيل ومساعدة المدير')}
+                        </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                        onSelect={() =>
+                            router.post(
+                                '/locale',
+                                { locale: locale === 'ar' ? 'en' : 'ar' },
+                                { preserveScroll: true },
+                            )
+                        }
                     >
-                        <X />
-                    </button>
-                </div>
-            )}
+                        <Languages />
+                        {locale === 'ar' ? 'English' : 'العربية'}
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
             <input
                 ref={camera}
                 type="file"

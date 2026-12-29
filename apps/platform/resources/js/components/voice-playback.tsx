@@ -47,12 +47,12 @@ function VoicePlayer({ src }: { src: string }) {
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 rounded-2xl bg-orange-50 p-3 text-orange-700">
                 <AudioLines
                     size={28}
-                    aria-label="تم إرفاق تسجيل؛ المعاينة المحلية غير متاحة"
+                    aria-label={t('تم إرفاق تسجيل؛ المعاينة المحلية غير متاحة')}
                 />
                 <button
                     type="button"
                     className="rounded-full p-2"
-                    aria-label="تفاصيل المعاينة للمدير"
+                    aria-label={t('تفاصيل المعاينة للمدير')}
                     aria-expanded={help}
                     onClick={() => setHelp(!help)}
                 >

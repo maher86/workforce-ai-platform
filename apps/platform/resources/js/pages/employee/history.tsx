@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowRight, CalendarDays, Search } from 'lucide-react';
 import EmployeeActivity from '@/components/employee-activity';
 import type { DayPages } from '@/components/report-day-accordion';
+import { useUiLocale } from '@/hooks/use-ui-locale';
 export default function History({
     period,
     days,
@@ -9,6 +10,7 @@ export default function History({
     period: { from: string; to: string };
     days: DayPages;
 }) {
+    const { t, locale, direction } = useUiLocale();
     const form = useForm({ from: period.from, to: period.to });
     const quick = (count: number) => {
         const today = new Intl.DateTimeFormat('en-CA', {
@@ -26,23 +28,23 @@ export default function History({
     };
     return (
         <main
-            dir="rtl"
-            lang="ar"
-            className="workforce-surface employee-surface min-h-svh space-y-6 p-5"
+            dir={direction}
+            lang={locale}
+            className="workforce-surface employee-surface employee-app space-y-6"
         >
-            <Head title="سجل تقاريري" />
-            <header className="flex items-center justify-between">
+            <Head title={t('سجل تقاريري')} />
+            <header className="employee-history-header">
                 <Link
                     href="/employee"
-                    aria-label="العودة لحسابي"
-                    className="workforce-icon"
+                    aria-label={t('العودة لحسابي')}
+                    className="employee-tool"
                 >
-                    <ArrowRight />
+                    <ArrowRight className="employee-back" />
                 </Link>
-                <CalendarDays className="text-orange-500" size={30} />
+                <CalendarDays className="text-slate-500" size={22} />
             </header>
             <form
-                className="space-y-4 rounded-3xl bg-white/80 p-4"
+                className="employee-period"
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.get('/employee/history');
@@ -50,7 +52,7 @@ export default function History({
             >
                 <div className="grid grid-cols-2 gap-3">
                     <input
-                        aria-label="بداية الفترة بتوقيت دبي"
+                        aria-label={t('بداية الفترة بتوقيت دبي')}
                         type="date"
                         className="w-full min-w-0 rounded-xl border bg-white p-3 text-sm"
                         value={form.data.from}
@@ -59,7 +61,7 @@ export default function History({
                         }
                     />
                     <input
-                        aria-label="نهاية الفترة بتوقيت دبي"
+                        aria-label={t('نهاية الفترة بتوقيت دبي')}
                         type="date"
                         className="w-full min-w-0 rounded-xl border bg-white p-3 text-sm"
                         value={form.data.to}
@@ -74,7 +76,7 @@ export default function History({
                             <button
                                 key={count}
                                 type="button"
-                                aria-label={`آخر ${count} يومًا`}
+                                aria-label={t('آخر {count} يومًا', { count })}
                                 className="workforce-icon font-bold tabular-nums"
                                 onClick={() => quick(count)}
                             >
@@ -83,7 +85,7 @@ export default function History({
                         ))}
                     </div>
                     <button
-                        aria-label="عرض تقاريري في الفترة المختارة"
+                        aria-label={t('عرض تقاريري في الفترة المختارة')}
                         className="workforce-icon text-orange-600"
                         disabled={form.processing}
                     >

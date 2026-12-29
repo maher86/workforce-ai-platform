@@ -1,22 +1,23 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import {
     AlertTriangle,
+    ArrowUpRight,
     Check,
-    FileAudio,
+    History,
     LogOut,
-    Settings2,
     X,
 } from 'lucide-react';
 import EmployeeProfilePhoto from '@/components/employee-profile-photo';
 import EmployeeActivity from '@/components/employee-activity';
 import type { DayPages } from '@/components/report-day-accordion';
 import { EmployeeGuidance } from '@/components/employee-guidance';
+import { EmployeeIconButton } from '@/components/employee-controls';
 import ReportComposer from '@/components/report-composer';
 import { reportProgress } from '@/hooks/use-report-upload';
+import { useUiLocale } from '@/hooks/use-ui-locale';
 import { processingReport } from '@/lib/report-progress';
 import type { ReportProgress } from '@/lib/report-progress';
-import { usePage } from '@inertiajs/react';
 import { inAndroidApp } from '@/lib/android-device';
 
 export default function EmployeeHome({
@@ -34,6 +35,7 @@ export default function EmployeeHome({
     days: DayPages;
     aiMode: string;
 }) {
+    const { t, locale, direction } = useUiLocale();
     const [settings, setSettings] = useState(false);
     const [confirm, setConfirm] = useState(false);
     const { employeeUploadScope } = usePage<{
@@ -47,108 +49,116 @@ export default function EmployeeHome({
                     reportProgress.track(employeeUploadScope, report, false),
                 );
     }, [reports, employeeUploadScope]);
+    const closeSettings = () => {
+        setSettings(false);
+        setConfirm(false);
+    };
+    const count = days.data.reduce((sum, day) => sum + day.total, 0);
     return (
         <main
-            dir="rtl"
-            lang="ar"
-            className="workforce-surface employee-surface"
+            dir={direction}
+            lang={locale}
+            className="workforce-surface employee-surface employee-app"
         >
-            <Head title="حسابي" />
-            <div className="workforce-cover">
-                <div className="flex justify-between p-5">
-                    <button
-                        type="button"
-                        className="cover-icon"
-                        aria-label="إعدادات الجهاز"
-                        aria-expanded={settings}
-                        aria-controls="employee-device-settings"
-                        onClick={() => {
-                            setSettings(!settings);
-                            setConfirm(false);
-                        }}
-                    >
-                        <Settings2 size={22} />
-                    </button>
-                    {aiMode !== 'openai' && (
-                        <span
-                            role="img"
-                            aria-label="وضع تجريبي: معالجة الذكاء الاصطناعي محاكاة"
-                            title="معالجة تجريبية"
-                            className="cover-icon text-orange-300"
-                        >
-                            <AlertTriangle size={20} />
-                        </span>
-                    )}
-                </div>
-            </div>
-            <header className="employee-identity" aria-label={tenantName}>
+            <Head title={t('حسابي')} />
+            <header className="employee-profile">
                 <EmployeeProfilePhoto
                     url={profilePhotoUrl}
                     name={employeeName}
+                    onOptions={() => {
+                        setSettings(true);
+                        setConfirm(false);
+                    }}
                 />
-                <h1 className="mt-3 text-xl font-extrabold text-slate-800">
-                    {employeeName}
-                </h1>
+                <div className="employee-profile-name">
+                    <h1>
+                        <bdi>{employeeName}</bdi>
+                    </h1>
+                    <p>
+                        <bdi>{tenantName}</bdi>
+                    </p>
+                </div>
+                {aiMode !== 'openai' && (
+                    <span
+                        role="img"
+                        aria-label={t(
+                            'وضع تجريبي: معالجة الذكاء الاصطناعي محاكاة',
+                        )}
+                        title={t('معالجة تجريبية')}
+                        className="employee-demo"
+                    >
+                        <AlertTriangle size={18} />
+                    </span>
+                )}
             </header>
-            <div className="space-y-7 px-5 pb-8">
+            <div className="employee-content">
                 <ReportComposer
                     settings={{
                         open: settings,
-                        onClose: () => {
-                            setSettings(false);
-                            setConfirm(false);
-                        },
+                        onClose: closeSettings,
                         content: (
                             <>
                                 {!inAndroidApp() && <EmployeeGuidance />}
-                                <button
-                                    type="button"
-                                    className="workforce-icon text-red-600"
-                                    aria-label="إلغاء تفعيل هذا الهاتف"
+                                <EmployeeIconButton
+                                    className="employee-danger"
+                                    aria-label={t('إلغاء تفعيل هذا الهاتف')}
+                                    title={t('إلغاء تفعيل هذا الهاتف')}
                                     onClick={() => setConfirm(!confirm)}
                                 >
-                                    <LogOut size={22} />
-                                </button>
+                                    <LogOut size={20} />
+                                </EmployeeIconButton>
                                 {confirm && (
                                     <>
-                                        <button
-                                            type="button"
-                                            aria-label="تأكيد إلغاء تفعيل الهاتف"
-                                            className="workforce-icon bg-red-50 text-red-700"
+                                        <EmployeeIconButton
+                                            className="employee-danger"
+                                            aria-label={t(
+                                                'تأكيد إلغاء تفعيل الهاتف',
+                                            )}
                                             onClick={() =>
                                                 router.post(
                                                     '/employee/disconnect',
                                                 )
                                             }
                                         >
-                                            <Check />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-label="إلغاء"
-                                            className="workforce-icon"
+                                            <Check size={20} />
+                                        </EmployeeIconButton>
+                                        <EmployeeIconButton
+                                            aria-label={t('إلغاء')}
                                             onClick={() => setConfirm(false)}
                                         >
-                                            <X />
-                                        </button>
+                                            <X size={20} />
+                                        </EmployeeIconButton>
                                     </>
                                 )}
                             </>
                         ),
                     }}
                 />
-                <section aria-label="سجل تقاريري" className="space-y-4">
-                    <div className="flex items-center justify-between px-1 text-slate-700">
+                <section
+                    aria-label={t('سجل تقاريري')}
+                    className="employee-history"
+                >
+                    <div className="employee-history-heading">
+                        <div
+                            className="employee-history-count"
+                            aria-label={t('تقارير الأيام المعروضة: {count}', {
+                                count,
+                            })}
+                        >
+                            <History size={19} aria-hidden="true" />
+                            <span>{count}</span>
+                        </div>
                         <Link
                             href="/employee/history"
-                            aria-label="عرض جميع تقاريري حسب الفترة"
-                            className="workforce-icon"
+                            aria-label={t('عرض جميع تقاريري حسب الفترة')}
+                            title={t('عرض جميع تقاريري حسب الفترة')}
+                            className="employee-tool"
                         >
-                            <FileAudio className="text-orange-500" size={27} />
+                            <ArrowUpRight
+                                size={21}
+                                className="employee-directional"
+                            />
                         </Link>
-                        <span className="text-sm font-bold tabular-nums">
-                            {days.data.reduce((sum, day) => sum + day.total, 0)}
-                        </span>
                     </div>
                     <EmployeeActivity days={days} />
                 </section>
