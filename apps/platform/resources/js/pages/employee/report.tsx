@@ -19,6 +19,7 @@ import type { VideoAsset } from '@/lib/video';
 import ReportComposer from '@/components/report-composer';
 import ReportTexts from '@/components/report-texts';
 import type { TextOutput } from '@/components/report-texts';
+import { useUiLocale } from '@/hooks/use-ui-locale';
 export default function EmployeeReport({
     report,
     media,
@@ -40,6 +41,7 @@ export default function EmployeeReport({
     media: { id: number; kind: string }[];
     videoAssets: VideoAsset[];
 }) {
+    const { t, locale, direction } = useUiLocale();
     const [editing, setEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -112,16 +114,16 @@ export default function EmployeeReport({
     }, [report.status, editing]);
     return (
         <main
-            dir="rtl"
-            lang="ar"
-            className="workforce-surface employee-surface min-h-svh p-5"
+            dir={direction}
+            lang={locale}
+            className="workforce-surface employee-surface employee-app"
         >
             <Head title={`تقرير ${report.id}`} />
             <header className="mb-8 flex items-center justify-between">
                 <Link
                     href="/employee"
                     className="workforce-icon"
-                    aria-label="العودة لتقاريري"
+                    aria-label={t('العودة لتقاريري')}
                 >
                     <ArrowRight />
                 </Link>
@@ -144,7 +146,7 @@ export default function EmployeeReport({
                         <>
                             <button
                                 type="button"
-                                aria-label="تعديل الصوت والصور"
+                                aria-label={t('تعديل الصوت والصور')}
                                 className="workforce-icon text-orange-600"
                                 onClick={() => {
                                     setEditing(!editing);
@@ -156,14 +158,14 @@ export default function EmployeeReport({
                             <span
                                 dir="ltr"
                                 className="text-sm text-slate-500 tabular-nums"
-                                aria-label="الوقت المتبقي للتعديل"
+                                aria-label={t('الوقت المتبقي للتعديل')}
                             >
                                 {Math.floor(remaining / 60)}:
                                 {String(remaining % 60).padStart(2, '0')}
                             </span>
                             <button
                                 type="button"
-                                aria-label="حذف التقرير"
+                                aria-label={t('حذف التقرير')}
                                 className="workforce-icon text-red-600"
                                 disabled={busy}
                                 onClick={() => {
@@ -177,14 +179,14 @@ export default function EmployeeReport({
                     ) : (
                         <LockKeyhole
                             className="text-slate-400"
-                            aria-label="انتهت مهلة التعديل"
+                            aria-label={t('انتهت مهلة التعديل')}
                         />
                     )}
                     {confirmDelete && remaining > 0 && (
                         <>
                             <button
                                 type="button"
-                                aria-label="تأكيد حذف التقرير"
+                                aria-label={t('تأكيد حذف التقرير')}
                                 className="workforce-icon text-red-600"
                                 disabled={busy}
                                 onClick={() => void remove()}
@@ -197,7 +199,7 @@ export default function EmployeeReport({
                             </button>
                             <button
                                 type="button"
-                                aria-label="إلغاء الحذف"
+                                aria-label={t('إلغاء الحذف')}
                                 className="workforce-icon"
                                 onClick={() => setConfirmDelete(false)}
                             >
@@ -280,7 +282,7 @@ export default function EmployeeReport({
                             >
                                 <img
                                     src={`/employee/reports/${report.id}/media/${item.id}`}
-                                    alt="صورة التقرير"
+                                    alt={t('صورة التقرير')}
                                     className="aspect-square w-full rounded-2xl object-cover"
                                 />
                             </a>

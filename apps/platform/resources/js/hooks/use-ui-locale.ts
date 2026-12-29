@@ -4,7 +4,7 @@ import { translate } from '@/lib/ui-translations';
 
 export function useUiLocale() {
     const locale = usePage().props.uiLocale === 'en' ? 'en' : 'ar';
-    const direction = locale === 'ar' ? 'rtl' : 'ltr';
+    const direction: 'rtl' | 'ltr' = locale === 'ar' ? 'rtl' : 'ltr';
     useEffect(() => {
         document.documentElement.lang = locale;
         document.documentElement.dir = direction;
