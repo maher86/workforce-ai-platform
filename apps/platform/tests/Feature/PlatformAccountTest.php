@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Identity\ManageWorkforce;
 use App\Modules\Identity\Membership;
+use App\Modules\Identity\Tenant;
 use App\Modules\Reporting\SubmitReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,28 @@ class PlatformAccountTest extends TestCase
         $user->forceFill(['platform_admin' => true, 'two_factor_secret' => encrypt('SYNTHETICSECRET'), 'two_factor_confirmed_at' => now()])->save();
 
         return $user;
+    }
+
+    public function test_company_console_summary_is_not_search_or_page_limited_and_omits_tracking_controls(): void
+    {
+        $service = app(ManageWorkforce::class);
+        $owner = User::factory()->create();
+        $company = $service->createTenant($owner, 'Synthetic Alpha');
+        $other = $service->createTenant(User::factory()->create(), 'Synthetic Beta');
+        $other->update(['suspended_at' => now()]);
+        for ($i = 0; $i < 26; $i++) {
+            Tenant::query()->create(['name' => 'Synthetic company '.$i]);
+        }
+        $tracking = DB::table('video_tracking_settings')->where('id', 1)->value('enabled');
+        $this->actingAs($this->platform())->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->get('/platform?search=Alpha')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('companies.data', 1)->where('companies.data.0.id', $company->id)
+            ->where('companySummary.total', 28)->where('companySummary.active', 27)->where('companySummary.inactive', 1)
+            ->missing('videoTrackingAvailable')->missing('videoTrackingReady'));
+        $this->get('/platform')->assertInertia(fn (Assert $page) => $page->has('companies.data', 25)->where('companySummary.total', 28));
+        $this->assertSame($tracking, DB::table('video_tracking_settings')->where('id', 1)->value('enabled'));
+        $this->actingAs($owner)->get('/platform')->assertForbidden();
+        $this->get('/tenants/'.$company->id.'/reports')->assertOk()->assertInertia(fn (Assert $page) => $page->has('videoTrackingFeature')->where('canManageTracking', true));
     }
 
     public function test_company_signup_cannot_self_promote_or_create_another_company(): void
