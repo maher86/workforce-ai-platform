@@ -1,6 +1,6 @@
 # ADR 0020: Reversible company access and dashboard roster visibility
 
-Status: approved owner scope, 2026-12-30.
+Status: approved owner scope, 2027-01-01.
 
 Company owners and managers remain separate from platform operators. Existing `/dashboard` redirects a platform identity to `/platform`; a clearly named console link is also available in account navigation and on the landing page only for that identity. No promotion, shared account, impersonation or public administrator registration is added. Existing verified-email, confirmed MFA and recent password gates protect company-status writes as well as diagnostics.
 

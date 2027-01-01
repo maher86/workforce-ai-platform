@@ -1,6 +1,6 @@
 # Architecture and MVP
 
-Owner-approved 2026-12-30: separate platform operators may reversibly suspend company access; company managers may independently hide/restore employees in their dashboard roster without revoking devices or deleting evidence. Historical submissions remain counted. See ADR0020 for access gates, audit, retained credentials and migration effects.
+Owner-approved 2027-01-01: separate platform operators may reversibly suspend company access; company managers may independently hide/restore employees in their dashboard roster without revoking devices or deleting evidence. Historical submissions remain counted. See ADR0020 for access gates, audit, retained credentials and migration effects.
 
 Status: approved direction; implementation progresses through the task backlog.
 
