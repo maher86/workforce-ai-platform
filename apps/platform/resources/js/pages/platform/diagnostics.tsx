@@ -1,6 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
-import { ShieldCheck } from 'lucide-react';
-import ManagerLanguageSwitch from '@/components/manager-language-switch';
+import { Link } from '@inertiajs/react';
+import PlatformLayout from '@/components/platform-layout';
 import { useUiLocale } from '@/hooks/use-ui-locale';
 
 type Props = {
@@ -27,31 +26,16 @@ export default function Diagnostics({
     summary,
     failures,
 }: Props) {
-    const { t, locale, direction } = useUiLocale();
+    const { t, locale } = useUiLocale();
     return (
-        <main
-            dir={direction}
-            lang={locale}
-            className="workforce-surface manager-surface mx-auto min-h-svh max-w-5xl space-y-5 p-5"
-        >
-            <Head title={t('تشخيص تقني')} />
-            <header className="manager-hero flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <ShieldCheck className="mb-2 text-orange-300" />
-                    <h1 className="text-2xl font-bold">{company.name}</h1>
-                    <p className="mt-2 text-sm text-slate-300">
-                        {t('جلسة دعم تقنية للقراءة فقط')}
-                    </p>
-                </div>
-                <ManagerLanguageSwitch className="border-white/30 text-white" />
-            </header>
+        <PlatformLayout title={t('تشخيص تقني')} description={company.name}>
             <Link
                 href="/platform"
                 className="inline-block rounded-xl border bg-white px-4 py-3"
             >
                 {t('العودة للشركات')}
             </Link>
-            <section className="space-y-3 rounded-3xl border bg-white p-5">
+            <section className="platform-detail-panel space-y-3">
                 <p>{reason}</p>
                 <p className="text-sm text-slate-500">
                     {t('تنتهي الجلسة')}:{' '}
@@ -68,7 +52,7 @@ export default function Diagnostics({
             </section>
             <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {Object.entries(summary).map(([key, value]) => (
-                    <div key={key} className="rounded-2xl border bg-white p-5">
+                    <div key={key} className="platform-detail-panel">
                         <strong className="text-3xl">{value}</strong>
                         <p className="mt-2 text-sm">
                             {t(
@@ -85,7 +69,7 @@ export default function Diagnostics({
                     </div>
                 ))}
             </section>
-            <section className="rounded-3xl border bg-white p-5">
+            <section className="platform-detail-panel">
                 <h2 className="mb-4 font-bold">{t('أحدث الأخطاء التقنية')}</h2>
                 {failures.length === 0 ? (
                     <p className="text-slate-500">{t('لا توجد أخطاء')}</p>
@@ -103,6 +87,6 @@ export default function Diagnostics({
                     </ul>
                 )}
             </section>
-        </main>
+        </PlatformLayout>
     );
 }

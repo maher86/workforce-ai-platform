@@ -2,6 +2,8 @@
 
 Company customers have one company per account. A company owner is not a platform administrator. Ordinary signup never grants platform access.
 
+The platform console focuses on the company directory, global company access counts, company activation/suspension and scoped diagnostics. Search and pagination do not change the global company counts. Confirming access changes happens in a company-specific dialog; cancelling does not submit a change. Video-tracking settings remain in the company-owner dashboard and are not shown in this console. The internal global availability flag is unchanged by this presentation update.
+
 ## Bootstrap a separate operator account
 
 From a trusted terminal on the local development computer:
