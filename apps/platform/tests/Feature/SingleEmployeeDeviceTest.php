@@ -10,12 +10,14 @@ use App\Modules\Identity\EmployeeInvitation;
 use App\Modules\Identity\ManageWorkforce;
 use App\Modules\Reporting\Report;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class SingleEmployeeDeviceTest extends TestCase
@@ -53,6 +55,46 @@ class SingleEmployeeDeviceTest extends TestCase
         $tenant = app(ManageWorkforce::class)->createTenant($owner, 'Synthetic device workspace');
 
         return [$owner, $tenant, app(ManageWorkforce::class)->addEmployee($owner, $tenant->id, 'Synthetic person')];
+    }
+
+    public function test_employee_locale_switch_requires_fresh_signed_employee_route_and_preserves_binding(): void
+    {
+        $this->withoutVite();
+        [, , $member, $grant, $key] = $this->android();
+        $this->withCookie('workforce_device', $grant['token'])->withHeaders($this->headers($key))->get('/employee')->assertOk();
+        $target = '/employee/locale';
+        $this->withHeaders($this->headers($key))->post($target, ['locale' => 'en'])->assertUnauthorized();
+        $this->assertNotSame('en', session('ui_locale'));
+        $this->withHeaders([...$this->headers($key, 'POST', $target), 'X-Inertia' => 'true'])->post($target, ['locale' => 'en'])->assertStatus(409)->assertHeader('X-Inertia-Location', url('/employee'))->assertCookie('workforce_locale');
+        $this->flushHeaders();
+        $this->withHeaders($this->headers($key))->get('/employee')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('uiLocale', 'en'));
+        $this->withHeaders([...$this->headers($key, 'POST', $target), 'X-Inertia' => 'true'])->post($target, ['locale' => 'ar'])->assertStatus(409);
+        $this->flushHeaders();
+        $this->withHeaders($this->headers($key))->get('/employee')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('uiLocale', 'ar'));
+        $this->assertSame($member->user_id, auth()->id());
+        $this->assertDatabaseHas('employee_devices', ['id' => $grant['device']->id, 'revoked_at' => null]);
+        $this->assertDatabaseCount('employee_devices', 1);
+    }
+
+    public function test_employee_locale_does_not_bypass_csrf_or_accept_invalid_locales(): void
+    {
+        $this->withoutVite();
+        [, , , $grant, $key] = $this->android();
+        $this->app->singleton(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        });
+        $target = '/employee/locale';
+        $this->withCookie('workforce_device', $grant['token'])->withHeaders($this->headers($key))->get('/employee')->assertOk();
+        $csrf = session()->token();
+        $this->withHeaders($this->headers($key, 'POST', $target))->post($target, ['locale' => 'en'])->assertStatus(419);
+        $this->assertNotSame('en', session('ui_locale'));
+        $this->withHeaders($this->headers($key, 'POST', $target))->post($target, ['locale' => 'invalid', '_token' => $csrf])->assertSessionHasErrors('locale');
+        $this->withHeaders($this->headers($key, 'POST', $target))->post($target, ['locale' => 'en', '_token' => $csrf])->assertOk()->assertJsonPath('redirect', url('/employee'));
+        $this->assertSame('en', session('ui_locale'));
     }
 
     private function key(): array

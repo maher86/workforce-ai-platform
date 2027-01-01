@@ -8,6 +8,8 @@ import {
     ShieldCheck,
     Search,
     Unplug,
+    Eye,
+    EyeOff,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
@@ -47,6 +49,7 @@ type Props = {
         next: string | null;
     } | null;
     search: string;
+    visibility: 'visible' | 'hidden';
     summary: { employees: number } | null;
     activation: {
         name: string;
@@ -65,6 +68,7 @@ export default function Team({
     employees,
     employeePages,
     search: initialSearch,
+    visibility,
     summary,
     activation,
     canManageManagers,
@@ -79,7 +83,9 @@ export default function Team({
     const manager = useForm({ name: '', email: '', password: '' });
     const removal = useForm({ membership: '', password: '' });
     const [showAdd, setShowAdd] = useState(
-        (employeePages?.total ?? employees.length) === 0 && !initialSearch,
+        visibility !== 'hidden' &&
+            (employeePages?.total ?? employees.length) === 0 &&
+            !initialSearch,
     );
     const [search, setSearch] = useState(initialSearch);
     const [hiddenUrl, setHiddenUrl] = useState<string | null>(null);
@@ -309,7 +315,7 @@ export default function Team({
                             event.preventDefault();
                             router.get(
                                 `/tenants/${selectedTenant}/team`,
-                                { search: search.trim() },
+                                { search: search.trim(), visibility },
                                 { preserveScroll: true },
                             );
                         }}
@@ -349,6 +355,37 @@ export default function Team({
                             </Button>
                         </div>
                     </form>
+                    <nav
+                        className="flex flex-wrap gap-2"
+                        aria-label={t('عرض الموظفين')}
+                    >
+                        {(['visible', 'hidden'] as const).map((value) => (
+                            <Link
+                                key={value}
+                                href={`/tenants/${selectedTenant}/team?visibility=${value}`}
+                                aria-current={
+                                    visibility === value ? 'page' : undefined
+                                }
+                                className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm ${visibility === value ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}
+                            >
+                                {value === 'hidden' ? (
+                                    <EyeOff size={18} />
+                                ) : (
+                                    <Eye size={18} />
+                                )}
+                                {t(
+                                    value === 'hidden'
+                                        ? 'الموظفون المخفيون'
+                                        : 'الموظفون الظاهرون',
+                                )}
+                            </Link>
+                        ))}
+                    </nav>
+                    <p className="text-sm text-slate-600">
+                        {t(
+                            'الإخفاء يغيّر عرض لوحة التحكم فقط. لا يعطّل الهاتف ولا يحذف التقارير.',
+                        )}
+                    </p>
                     <section
                         className="grid gap-4 md:grid-cols-2"
                         aria-label={t('الموظفون')}
@@ -402,6 +439,30 @@ export default function Team({
                                     </Link>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            access(
+                                                `/tenants/${selectedTenant}/employees/${person.id}/visibility`,
+                                                {
+                                                    hidden:
+                                                        visibility !== 'hidden',
+                                                },
+                                            )
+                                        }
+                                    >
+                                        {visibility === 'hidden' ? (
+                                            <Eye size={18} />
+                                        ) : (
+                                            <EyeOff size={18} />
+                                        )}
+                                        {t(
+                                            visibility === 'hidden'
+                                                ? 'إظهار في لوحة التحكم'
+                                                : 'إخفاء من لوحة التحكم',
+                                        )}
+                                    </Button>
                                     {person.active ? (
                                         <Button
                                             variant={
@@ -467,9 +528,12 @@ export default function Team({
                     {employees.length === 0 && (
                         <p className="p-6 text-center text-slate-500">
                             {t(
-                                initialSearch || (employeePages?.total ?? 0) > 0
-                                    ? 'لا توجد نتائج'
-                                    : 'أضف أول موظف للبدء.',
+                                visibility === 'hidden' && !initialSearch
+                                    ? 'لا يوجد موظفون مخفيون.'
+                                    : initialSearch ||
+                                        (employeePages?.total ?? 0) > 0
+                                      ? 'لا توجد نتائج'
+                                      : 'أضف أول موظف للبدء.',
                             )}
                         </p>
                     )}

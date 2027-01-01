@@ -1,5 +1,6 @@
 /* Shared local product style. No third-party images or employee data. */
 .workforce-surface {
+    color-scheme: light;
     --background: #f1f3f9;
     --foreground: #24334f;
     --card: #fff;
@@ -12,6 +13,10 @@
     --input: #dce2ed;
     --accent: #fff1e5;
     --accent-foreground: #24334f;
+    --secondary: #e8edf5;
+    --secondary-foreground: #24334f;
+    --popover: #fff;
+    --popover-foreground: #24334f;
     color: #24334f;
     background:
         radial-gradient(ellipse at 12% 20%, #fff 0, transparent 45%),
@@ -283,6 +288,8 @@ button.cover-icon[aria-expanded='true'] {
     display: none;
 }
 .manager-surface {
+    --primary: #17283e;
+    --primary-foreground: #ffffff;
     min-height: 100svh;
     border-radius: 28px;
     padding: 24px;
@@ -332,6 +339,12 @@ button.cover-icon[aria-expanded='true'] {
     --primary-foreground: #ffffff;
     --accent: #fff7ed;
     --accent-foreground: #17283e;
+    --secondary: #edf1f6;
+    --secondary-foreground: #17283e;
+    --muted: #edf1f6;
+    --border: #d8e0eb;
+    --popover: #fff;
+    --popover-foreground: #17283e;
 }
 .auth-surface input:not([type='checkbox']):not([type='hidden']),
 .auth-surface button:not([role='checkbox']) {

@@ -118,7 +118,7 @@ export default function EmployeeProfilePhoto({
                     <DropdownMenuItem
                         onSelect={() =>
                             router.post(
-                                '/locale',
+                                '/employee/locale',
                                 { locale: locale === 'ar' ? 'en' : 'ar' },
                                 { preserveScroll: true },
                             )

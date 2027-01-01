@@ -22,7 +22,7 @@ class PlatformController extends Controller
     {
         $request->validate(['search' => 'nullable|string|max:120']);
         $search = trim((string) $request->query('search', ''));
-        $companies = Tenant::query()->select(['id', 'name', 'created_at']);
+        $companies = Tenant::query()->select(['id', 'name', 'created_at', 'suspended_at']);
         if ($search !== '') {
             $companies->where('name', 'ilike', '%'.$search.'%');
         }
@@ -30,6 +30,23 @@ class PlatformController extends Controller
         return Inertia::render('platform/index', ['companies' => $companies->orderByDesc('id')->paginate(25)->withQueryString(), 'search' => $search,
             'videoTrackingAvailable' => (bool) DB::table('video_tracking_settings')->where('id', 1)->value('enabled'),
             'videoTrackingReady' => (bool) Cache::get(VideoTrackingFeature::WORKER_KEY, false)]);
+    }
+
+    public function status(Request $request, int $tenant): RedirectResponse
+    {
+        $data = $request->validate(['active' => 'required|boolean', 'expected_active' => 'required|boolean', 'confirmed' => 'required|accepted']);
+        DB::transaction(function () use ($request, $tenant, $data): void {
+            $company = Tenant::query()->lockForUpdate()->findOrFail($tenant);
+            $active = $company->suspended_at === null;
+            abort_unless($active === (bool) $data['expected_active'], 409, 'Company status changed. Refresh before trying again.');
+            if ($active === (bool) $data['active']) {
+                return;
+            }
+            $company->update(['suspended_at' => $data['active'] ? null : now()]);
+            Audit::record($tenant, $request->user()->id, $data['active'] ? 'platform.company_enabled' : 'platform.company_suspended', 'tenant', $tenant);
+        });
+
+        return back(303);
     }
 
     public function start(Request $request, int $tenant): RedirectResponse

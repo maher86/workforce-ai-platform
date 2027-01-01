@@ -559,5 +559,18 @@
     "تسجيل الصوت بمسجل الهاتف": "Record with the phone recorder",
     "محاولة التسجيل داخل المتصفح": "Try recording in the browser",
     "إرشادات الميكروفون للمدير": "Microphone guidance for the manager",
-    "اختيار ملف صوتي بدل التسجيل المباشر": "Choose an audio file instead of recording"
+    "اختيار ملف صوتي بدل التسجيل المباشر": "Choose an audio file instead of recording",
+    "الشركة معطلة": "Company inactive",
+    "الشركة مفعلة": "Company active",
+    "تفعيل الشركة": "Activate company",
+    "تعطيل الشركة": "Deactivate company",
+    "تعطيل الشركة سيوقف دخول المديرين والموظفين مؤقتًا دون حذف البيانات. متابعة؟": "Deactivating this company temporarily blocks manager and employee access without deleting data. Continue?",
+    "إعادة تفعيل دخول الشركة وموظفيها؟": "Restore access for this company and its employees?",
+    "عرض الموظفين": "Employee visibility",
+    "الموظفون المخفيون": "Hidden employees",
+    "الموظفون الظاهرون": "Visible employees",
+    "الإخفاء يغيّر عرض لوحة التحكم فقط. لا يعطّل الهاتف ولا يحذف التقارير.": "Hiding only changes the dashboard roster. It does not disable the phone or delete reports.",
+    "إظهار في لوحة التحكم": "Restore to dashboard",
+    "إخفاء من لوحة التحكم": "Hide from dashboard",
+    "لا يوجد موظفون مخفيون.": "No hidden employees."
 }
