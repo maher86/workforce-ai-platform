@@ -2,6 +2,8 @@
 
 Status: Accepted for implementation, 2026-12-23. Issue #76.
 
+Latest owner UI clarification: video-tracking settings/status are shown in the company-owner dashboard only, not in the Super Admin company console. Removing that panel does not toggle any feature values or remove the internal global availability/epoch safety mechanism. Company opt-in, existing results and authorized operational controls are preserved.
+
 The owner requested tracking both hands together and manually selected objects in private report video, with an inclusive 80% threshold and dashboard rollback. ADR 0017 evidence restrictions remain in force.
 
 ## Decision
