@@ -79,6 +79,7 @@ class EmployeeActivation
             }
             $user = User::query()->findOrFail($membership->user_id);
             abort_unless($user->employee_only && $membership->tenant_id === $invitation->tenant_id, 403);
+            Tenant::ensureActive($membership->tenant_id);
             $this->retireExpired($membership);
             if (EmployeeDevice::query()->where('tenant_id', $membership->tenant_id)->where('membership_id', $membership->id)->whereNull('revoked_at')->exists()) {
                 throw ValidationException::withMessages(['token' => 'الحساب مرتبط بجهاز آخر. اطلب نقل الحساب من المدير.']);

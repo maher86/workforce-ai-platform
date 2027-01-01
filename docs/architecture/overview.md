@@ -1,5 +1,7 @@
 # Architecture and MVP
 
+Owner-approved 2026-12-30: separate platform operators may reversibly suspend company access; company managers may independently hide/restore employees in their dashboard roster without revoking devices or deleting evidence. Historical submissions remain counted. See ADR0020 for access gates, audit, retained credentials and migration effects.
+
 Status: approved direction; implementation progresses through the task backlog.
 
 Owner-authorized2026-12-06: private short video is an alternative to audio, with bounded asynchronous playback/frame/speech preparation and unverified evidence-linked automotive/4x4 item suggestions. Silent video is supported; quantities/actions require cited employee statements, not frame counts. Dedicated video queue, retained derivative quotas/history and scoped private playback are described in ADR0017. This does not add inventory movements or revive vehicle entities.

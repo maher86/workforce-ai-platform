@@ -7,7 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useUiLocale } from '@/hooks/use-ui-locale';
 
-type Company = { id: number; name: string; created_at: string };
+type Company = {
+    id: number;
+    name: string;
+    created_at: string;
+    suspended_at: string | null;
+};
 export default function Platform({
     companies,
     search,
@@ -25,6 +30,11 @@ export default function Platform({
     const { t, locale, direction } = useUiLocale();
     const [query, setQuery] = useState(search);
     const form = useForm({ reason: '' });
+    const status = useForm({
+        active: true,
+        expected_active: true,
+        confirmed: true,
+    });
     const [selected, setSelected] = useState<number | null>(null);
     return (
         <main
@@ -84,11 +94,24 @@ export default function Platform({
                         key={company.id}
                         className="rounded-3xl border bg-white p-5"
                     >
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="flex items-center gap-3 text-lg font-bold">
                                 <Building2 size={22} />
                                 {company.name}
                             </h2>
+                            <span
+                                className={
+                                    company.suspended_at
+                                        ? 'text-sm text-red-700'
+                                        : 'text-sm text-emerald-700'
+                                }
+                            >
+                                {t(
+                                    company.suspended_at
+                                        ? 'الشركة معطلة'
+                                        : 'الشركة مفعلة',
+                                )}
+                            </span>
                             <Button
                                 variant="outline"
                                 onClick={() => {
@@ -98,6 +121,39 @@ export default function Platform({
                                 aria-expanded={selected === company.id}
                             >
                                 {t('تشخيص تقني')}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                disabled={status.processing}
+                                onClick={() => {
+                                    const active =
+                                        company.suspended_at === null;
+                                    if (
+                                        !window.confirm(
+                                            t(
+                                                active
+                                                    ? 'تعطيل الشركة سيوقف دخول المديرين والموظفين مؤقتًا دون حذف البيانات. متابعة؟'
+                                                    : 'إعادة تفعيل دخول الشركة وموظفيها؟',
+                                            ),
+                                        )
+                                    )
+                                        return;
+                                    status.transform(() => ({
+                                        active: !active,
+                                        expected_active: active,
+                                        confirmed: true,
+                                    }));
+                                    status.post(
+                                        `/platform/companies/${company.id}/status`,
+                                        { preserveScroll: true },
+                                    );
+                                }}
+                            >
+                                {t(
+                                    company.suspended_at
+                                        ? 'تفعيل الشركة'
+                                        : 'تعطيل الشركة',
+                                )}
                             </Button>
                         </div>
                         {selected === company.id && (
@@ -146,6 +202,11 @@ export default function Platform({
                     </article>
                 ))}
             </section>
+            {Object.values(status.errors).length > 0 && (
+                <p role="alert" className="text-red-700">
+                    {Object.values(status.errors).join(' ')}
+                </p>
+            )}
             <nav className="flex flex-wrap gap-2">
                 {companies.links.map(
                     (item, i) =>

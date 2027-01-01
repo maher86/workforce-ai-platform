@@ -26,6 +26,7 @@ type Person = {
     phone: string | null;
     photo: string | null;
     active: boolean;
+    hidden: boolean;
 };
 type Item = {
     id: number;
@@ -142,7 +143,8 @@ export default function Overview({
         to: period.to,
     });
     const [search, setSearch] = useState('');
-    const matches = people.filter((person) =>
+    const visiblePeople = people.filter((person) => !person.hidden);
+    const matches = visiblePeople.filter((person) =>
         `${person.name} ${person.phone ?? ''}`
             .toLocaleLowerCase()
             .includes(search.trim().toLocaleLowerCase()),
@@ -386,11 +388,20 @@ export default function Overview({
                                 }
                             >
                                 <option value="">{t('كل الموظفين')}</option>
-                                {people.map((person) => (
-                                    <option key={person.id} value={person.id}>
-                                        {person.name}
-                                    </option>
-                                ))}
+                                {people
+                                    .filter(
+                                        (person) =>
+                                            !person.hidden ||
+                                            person.id === selectedEmployee,
+                                    )
+                                    .map((person) => (
+                                        <option
+                                            key={person.id}
+                                            value={person.id}
+                                        >
+                                            {person.name}
+                                        </option>
+                                    ))}
                             </select>
                         </label>
                     )}

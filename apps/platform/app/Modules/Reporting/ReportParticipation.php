@@ -22,7 +22,7 @@ class ReportParticipation
         $counts = $query->selectRaw('membership_id, COUNT(*)::int AS reports')->groupBy('membership_id')->get()
             ->mapWithKeys(fn (Report $row) => [$row->membership_id => (int) $row->getAttribute('reports')]);
         $end = CarbonImmutable::parse($period['to'], ReportActivity::ZONE)->addDay()->startOfDay()->utc();
-        $eligible = $members->filter(fn (Membership $member) => $member->active && $member->created_at !== null && $member->created_at->lt($end));
+        $eligible = $members->filter(fn (Membership $member) => $member->active && $member->dashboard_hidden_at === null && $member->created_at !== null && $member->created_at->lt($end));
         $ranked = $eligible->map(fn (Membership $member) => ['membership_id' => $member->id, 'reports' => $counts->get($member->id, 0)])
             ->filter(fn (array $row) => $row['reports'] > 0)->sort(fn (array $a, array $b) => ($b['reports'] <=> $a['reports']) ?: ($a['membership_id'] <=> $b['membership_id']))->values();
         $previous = null;
