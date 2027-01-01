@@ -34,7 +34,7 @@ class ManagerOverviewController extends Controller
         }
         $people = $members->map(fn (Membership $member) => [
             'id' => $member->id, 'name' => $member->display_name ?? $member->getAttribute('account_name'),
-            'phone' => $member->phone, 'active' => $member->active,
+            'phone' => $member->phone, 'active' => $member->active, 'hidden' => $member->dashboard_hidden_at !== null,
             'photo' => $member->profile_photo_path ? '/tenants/'.$tenant.'/employees/'.$member->id.'/photo?v='.substr(hash('sha256', $member->profile_photo_path), 0, 16) : null,
         ])->all();
         $query = Report::query()->where('tenant_id', $tenant)->whereIn('membership_id', $members->pluck('id'));

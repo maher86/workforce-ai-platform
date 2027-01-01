@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useUiLocale } from '@/hooks/use-ui-locale';
+import { advanceWorkflowClock } from '@/lib/workflow-clock';
 
 const source = 'فحصت المضخة؛ التشغيل لم يبدأ بعد.';
 const english = 'I inspected the pump. Operation has not started yet.';
@@ -164,8 +165,12 @@ export default function WorkflowStory() {
                 setPlaying(false);
                 return;
             }
-            elapsed.current =
-                (elapsed.current + Math.min(now - last, 80)) % duration;
+            elapsed.current = advanceWorkflowClock(
+                elapsed.current,
+                last,
+                now,
+                duration,
+            );
             last = now;
             const next = Math.min(
                 3,

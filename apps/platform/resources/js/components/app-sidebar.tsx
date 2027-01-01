@@ -1,7 +1,7 @@
 import ManagerLanguageSwitch from '@/components/manager-language-switch';
 import { useUiLocale } from '@/hooks/use-ui-locale';
-import { Link } from '@inertiajs/react';
-import { LayoutGrid } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { LayoutGrid, ShieldCheck } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -29,7 +29,10 @@ const mainNavItems: NavItem[] = [
 const footerNavItems: NavItem[] = [];
 
 export function AppSidebar() {
-    const { direction } = useUiLocale();
+    const { direction, t } = useUiLocale();
+    const platform =
+        usePage<{ auth: { user: { platform_admin?: boolean } } }>().props.auth
+            .user.platform_admin === true;
     return (
         <Sidebar
             collapsible="icon"
@@ -49,7 +52,20 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain
+                    items={
+                        platform
+                            ? [
+                                  ...mainNavItems,
+                                  {
+                                      title: t('إدارة المنصة'),
+                                      href: '/platform',
+                                      icon: ShieldCheck,
+                                  },
+                              ]
+                            : mainNavItems
+                    }
+                />
             </SidebarContent>
 
             <SidebarFooter>

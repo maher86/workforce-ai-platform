@@ -27,6 +27,8 @@ class TenantAccess
             abort_unless($this->managementTenant($actor) === $tenantId, 404);
         }
 
+        Tenant::ensureActive($tenantId);
+
         return $member;
     }
 

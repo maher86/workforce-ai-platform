@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use App\Modules\Identity\EmployeeDevice;
 use App\Modules\Identity\Membership;
+use App\Modules\Identity\Tenant;
 use App\Modules\Identity\VerifyDeviceRequest;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,6 +36,11 @@ class EmployeeDeviceAccess
             if (! $valid) {
                 return response()->json(['message' => 'تعذر إثبات الجهاز المعتمد. افتح الحساب من التطبيق المعتمد أو اطلب نقل الحساب من المدير. [DEVICE-PROOF]', 'code' => 'DEVICE_PROOF_REQUIRED'], 401)->withHeaders(['Cache-Control' => 'no-store, private']);
             }
+        }
+
+        if ($membership && $request->is('employee', 'employee/*') && ! $request->is('employee/disconnect')) {
+            // Suspension is reversible: never destroy the approved device/session here.
+            Tenant::ensureActive($membership->tenant_id);
         }
 
         if (! $request->user() && $membership) {

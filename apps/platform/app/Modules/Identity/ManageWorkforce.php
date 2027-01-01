@@ -79,6 +79,19 @@ class ManageWorkforce
         return $employee;
     }
 
+    public function setDashboardVisibility(User $actor, int $tenantId, int $membershipId, bool $hidden): void
+    {
+        $this->access->employee($actor, $tenantId, $membershipId);
+        DB::transaction(function () use ($actor, $tenantId, $membershipId, $hidden): void {
+            $employee = Membership::query()->where('tenant_id', $tenantId)->where('role', 'employee')->lockForUpdate()->findOrFail($membershipId);
+            if (($employee->dashboard_hidden_at !== null) === $hidden) {
+                return;
+            }
+            $employee->update(['dashboard_hidden_at' => $hidden ? now() : null]);
+            Audit::record($tenantId, $actor->id, $hidden ? 'employee.dashboard_hidden' : 'employee.dashboard_restored', 'membership', $membershipId);
+        });
+    }
+
     public function addManager(User $actor, int $tenantId, string $email, ?string $name = null): void
     {
         $owner = $this->access->manageTeam($actor, $tenantId);

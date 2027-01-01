@@ -22,6 +22,7 @@ Route::post('locale', [UiLocaleController::class, 'update'])->middleware('thrott
 
 Route::middleware(['auth', 'verified', PlatformAdministrator::class, 'password.confirm:password.confirm,600'])->prefix('platform')->group(function () {
     Route::get('/', [PlatformController::class, 'index']);
+    Route::post('companies/{tenant}/status', [PlatformController::class, 'status'])->whereNumber('tenant')->middleware('throttle:10,1');
     Route::post('video-tracking', [VideoTrackingController::class, 'platform'])->middleware('throttle:10,1');
     Route::post('companies/{tenant}/diagnostics', [PlatformController::class, 'start'])->whereNumber('tenant')->middleware('throttle:10,1');
     Route::get('diagnostics/{access}', [PlatformController::class, 'show'])->whereNumber('access')->middleware('throttle:30,1');
@@ -56,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('tenants/{tenant}/employees/{membership}/transfer', [WorkforceController::class, 'transfer'])->whereNumber(['tenant', 'membership'])->middleware('throttle:20,1');
     Route::post('tenants/{tenant}/employees/{membership}/revoke', [WorkforceController::class, 'revoke'])->whereNumber(['tenant', 'membership'])->middleware('throttle:20,1');
     Route::post('tenants/{tenant}/employees/{membership}/enable', [WorkforceController::class, 'enable'])->whereNumber(['tenant', 'membership'])->middleware('throttle:20,1');
+    Route::post('tenants/{tenant}/employees/{membership}/visibility', [WorkforceController::class, 'visibility'])->whereNumber(['tenant', 'membership'])->middleware('throttle:20,1');
     Route::post('tenants/{tenant}/managers', [WorkforceController::class, 'addManager'])->whereNumber('tenant')->middleware('throttle:5,1');
     Route::post('tenants/{tenant}/managers/{membership}/disable', [WorkforceController::class, 'removeManager'])->whereNumber(['tenant', 'membership'])->middleware('throttle:5,1');
 });
@@ -65,6 +67,7 @@ Route::get('employee/device-clock', fn () => response()->json(['timestamp' => no
 Route::get('employee/activate', [EmployeeAccessController::class, 'activationPage'])->middleware('throttle:30,1');
 Route::post('employee/activate', [EmployeeAccessController::class, 'activate'])->middleware('throttle:10,1');
 Route::get('employee', [EmployeeAccessController::class, 'home'])->middleware('auth')->name('employee.home');
+Route::post('employee/locale', [UiLocaleController::class, 'employee'])->middleware(['auth', 'throttle:20,1']);
 Route::post('employee/disconnect', [EmployeeAccessController::class, 'disconnect'])->middleware('auth');
 Route::post('employee/profile', [EmployeeProfileController::class, 'update'])->middleware(['auth', 'throttle:10,1']);
 Route::get('employee/profile/photo', [EmployeeProfileController::class, 'photo'])->middleware('auth');

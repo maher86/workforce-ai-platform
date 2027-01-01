@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowUpRight,
     AudioLines,
@@ -78,6 +78,9 @@ const featureIcons = [Mic, Languages, ClipboardList];
 
 export default function Welcome() {
     const { locale, direction } = useUiLocale();
+    const platform =
+        usePage<{ auth: { user: { platform_admin?: boolean } | null } }>().props
+            .auth?.user?.platform_admin === true;
     const copy = locale === 'en' ? content.en : content.ar;
     return (
         <main
@@ -125,13 +128,23 @@ export default function Welcome() {
                             {locale === 'ar' ? 'الخطط' : 'Plans'}
                         </a>
                         <Link
-                            href="/login"
+                            href={platform ? '/platform' : '/login'}
                             aria-label={copy.login}
                             className="welcome-link min-h-11 content-center rounded-xl px-1 text-sm font-semibold text-slate-700 sm:px-3"
                         >
-                            <span className="sm:hidden">{copy.loginShort}</span>
+                            <span className="sm:hidden">
+                                {platform
+                                    ? locale === 'ar'
+                                        ? 'إدارة المنصة'
+                                        : 'Super admin'
+                                    : copy.loginShort}
+                            </span>
                             <span className="hidden sm:inline">
-                                {copy.login}
+                                {platform
+                                    ? locale === 'ar'
+                                        ? 'إدارة المنصة'
+                                        : 'Super admin'
+                                    : copy.login}
                             </span>
                         </Link>
                     </nav>

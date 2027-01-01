@@ -34,13 +34,15 @@ class WorkforceController extends Controller
         $employees = [];
         $employeePages = null;
         $activeEmployees = 0;
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:120'], 'page' => ['sometimes', 'integer', 'min:1', 'max:100000']]);
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:120'], 'visibility' => 'nullable|in:visible,hidden', 'page' => ['sometimes', 'integer', 'min:1', 'max:100000']]);
         $search = trim($filters['search'] ?? '');
+        $visibility = $filters['visibility'] ?? 'visible';
         $canManageManagers = false;
         if ($selected !== null) {
             $canManageManagers = $access->manageTeam($actor, $selected)->role === 'owner';
             $roster = Membership::query()->where('tenant_id', $selected)->where('role', 'employee');
             $activeEmployees = (clone $roster)->where('active', true)->count();
+            $roster->when($visibility === 'hidden', fn ($query) => $query->whereNotNull('dashboard_hidden_at'), fn ($query) => $query->whereNull('dashboard_hidden_at'));
             // Parameter binding prevents SQL injection; escape LIKE wildcards for literal search.
             $pattern = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($search)).'%';
             $page = $roster->select('memberships.*')
@@ -50,7 +52,7 @@ class WorkforceController extends Controller
                 }))
                 ->selectSub(User::query()->select('name')->whereColumn('id', 'memberships.user_id')->limit(1), 'account_name')
                 ->selectSub(EmployeeDevice::query()->selectRaw('COUNT(*)')->whereColumn('tenant_id', 'memberships.tenant_id')->whereColumn('membership_id', 'memberships.id')->whereNull('revoked_at')->where('expires_at', '>', now()), 'device_count')
-                ->selectSub(EmployeeDevice::query()->select('id')->whereColumn('tenant_id', 'memberships.tenant_id')->whereColumn('membership_id', 'memberships.id')->whereNull('revoked_at')->where('expires_at', '>', now())->limit(1), 'approved_device_id')->orderBy('id')->paginate(24)->appends(['search' => $search]);
+                ->selectSub(EmployeeDevice::query()->select('id')->whereColumn('tenant_id', 'memberships.tenant_id')->whereColumn('membership_id', 'memberships.id')->whereNull('revoked_at')->where('expires_at', '>', now())->limit(1), 'approved_device_id')->orderBy('id')->paginate(24)->appends(['search' => $search, 'visibility' => $visibility]);
             $employees = $page->getCollection()->map(fn (Membership $member) => [
                 'id' => $member->id, 'name' => $member->display_name ?? $member->getAttribute('account_name'),
                 'phone' => $member->phone,
@@ -68,7 +70,7 @@ class WorkforceController extends Controller
 
         return Inertia::render('workforce/team', [
             'workspaces' => $workspaces, 'selectedTenant' => $selected, 'employees' => $employees,
-            'employeePages' => $employeePages, 'search' => $search,
+            'employeePages' => $employeePages, 'search' => $search, 'visibility' => $visibility,
             'activation' => $request->session()->pull('activation'),
             'canManageManagers' => $canManageManagers,
             'managers' => $managers,
@@ -139,6 +141,14 @@ class WorkforceController extends Controller
         $token = $activation->issue($request->user(), $tenant, $membership, $data['device_mode'] ?? 'browser');
 
         return $this->showActivation($tenant, $employee->display_name ?? User::query()->findOrFail($employee->user_id)->name, $token, $data['device_mode'] ?? 'browser');
+    }
+
+    public function visibility(Request $request, int $tenant, int $membership, ManageWorkforce $workforce): RedirectResponse
+    {
+        $data = $request->validate(['hidden' => 'required|boolean']);
+        $workforce->setDashboardVisibility($request->user(), $tenant, $membership, (bool) $data['hidden']);
+
+        return back(303);
     }
 
     public function addManager(Request $request, int $tenant, ManageWorkforce $workforce): RedirectResponse
