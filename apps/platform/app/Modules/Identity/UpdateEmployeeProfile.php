@@ -28,6 +28,9 @@ class UpdateEmployeeProfile
             $this->access->manageTeam($actor, $tenantId);
         }
         $target = Membership::query()->where('tenant_id', $tenantId)->where('role', 'employee')->findOrFail($membershipId);
+        if (array_key_exists('phone', $details)) {
+            $details['phone'] = EmployeePhone::normalize($details['phone']);
+        }
         Validator::make($details, ['name' => 'sometimes|required|string|max:120', 'phone' => ['sometimes', 'nullable', 'regex:/^\+[1-9][0-9]{6,14}$/']])->validate();
         $prepared = null;
         if ($photo !== null) {
@@ -39,6 +42,7 @@ class UpdateEmployeeProfile
         try {
             DB::transaction(function () use ($actor, $tenantId, $target, $details, $prepared, &$newPath, &$oldPath, $self) {
                 // Serialize replacements; revalidate actor membership before writing.
+                Tenant::query()->lockForUpdate()->findOrFail($tenantId);
                 $member = Membership::query()->where('tenant_id', $tenantId)->lockForUpdate()->findOrFail($target->id);
                 $this->access->member($actor, $tenantId);
                 if (! $self) {
@@ -48,7 +52,7 @@ class UpdateEmployeeProfile
                     $member->display_name = $details['name'];
                 }
                 if (array_key_exists('phone', $details)) {
-                    $member->phone = $details['phone'];
+                    app(EmployeePhone::class)->assign($member, $details['phone']);
                 }
                 if ($prepared !== null) {
                     $newPath = app(MediaStore::class)->reference('profiles/'.$tenantId.'/'.$member->id.'/'.basename($prepared->path));

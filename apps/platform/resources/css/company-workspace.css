@@ -1,0 +1,495 @@
+.company-workspace {
+    min-height: 100svh;
+    background: #f5f7fb;
+    color: #192a43;
+}
+.company-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    border-bottom: 1px solid #e0e6ef;
+    background: #fff;
+    padding: 20px max(20px, calc((100% - 1160px) / 2));
+}
+.company-brand {
+    font-size: 19px;
+    font-weight: 750;
+    color: #192a43;
+    white-space: nowrap;
+}
+.company-topbar nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.company-topbar nav a {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+.company-topbar nav a:hover {
+    background: #f0f4fa;
+}
+.company-body {
+    max-width: 1160px;
+    padding: 32px 20px 64px;
+    margin: auto;
+    display: grid;
+    gap: 24px;
+}
+.company-page-title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+.company-panel,
+.company-report {
+    background: #fff;
+    border: 1px solid #e0e6ef;
+    border-radius: 14px;
+    padding: 24px;
+}
+.company-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 650;
+    margin-bottom: 12px;
+}
+.company-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 14px;
+}
+.company-actions label,
+.company-form label {
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+}
+.company-actions input,
+.company-actions select,
+.company-form input {
+    min-height: 44px;
+}
+.company-actions select {
+    border: 1px solid #dbe2ed;
+    border-radius: 8px;
+    padding: 0 12px;
+    background: #fff;
+    color: #192a43;
+    min-width: 150px;
+}
+.company-caption {
+    color: #60728d;
+    font-size: 13px;
+    line-height: 1.8;
+}
+.company-panel > .company-caption {
+    margin-bottom: 18px;
+}
+.company-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 18px;
+    border: 1px solid #f4d9b9;
+    border-radius: 9px;
+    background: #fff9f0;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #7b481d;
+}
+.company-attendance-list {
+    padding: 0;
+}
+.company-person {
+    padding: 22px 24px;
+    border-bottom: 1px solid #e9edf3;
+}
+.company-person:last-child {
+    border: 0;
+}
+.company-person-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.company-person-heading h2 {
+    font-size: 16px;
+    font-weight: 650;
+}
+.company-person-heading span,
+.company-person-heading p {
+    font-size: 13px;
+    color: #60728d;
+}
+.company-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: #263f62;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+.company-session {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 0;
+    font-size: 14px;
+}
+.company-session > span:first-child {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.company-dialog {
+    max-height: 90svh;
+    overflow-y: auto;
+    color: #192a43;
+    background: #fff;
+}
+.company-form {
+    display: grid;
+    gap: 18px;
+}
+.company-form [role='alert'] {
+    font-size: 13px;
+    color: #b42318;
+}
+.company-field-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+.company-days {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+.company-days label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid #dbe2ed;
+    border-radius: 8px;
+}
+.company-days input {
+    min-height: 18px;
+    width: 18px;
+    height: 18px;
+    accent-color: #1b304c;
+}
+.company-empty {
+    padding: 30px;
+    text-align: center;
+    color: #60728d;
+}
+.company-archive-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 0;
+    border-bottom: 1px solid #e9edf3;
+    font-size: 14px;
+}
+.company-archive-row p {
+    color: #60728d;
+    margin-top: 6px;
+}
+.company-report-header {
+    padding-bottom: 24px;
+    border-bottom: 1px solid #e0e6ef;
+}
+.company-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #b55620;
+}
+.company-report-header h2 {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 12px 0;
+}
+.company-report-header p {
+    margin-top: 6px;
+}
+.company-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+}
+.company-metrics > div {
+    background: #f5f7fb;
+    border-radius: 9px;
+    padding: 16px;
+}
+.company-metrics span {
+    display: block;
+    font-size: 12px;
+    color: #60728d;
+}
+.company-metrics strong {
+    display: block;
+    font-size: 25px;
+    margin-top: 12px;
+}
+.company-report-section {
+    padding: 24px 0;
+    border-top: 1px solid #e9edf3;
+    margin-top: 24px;
+}
+.company-report-section h3 {
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 18px;
+}
+.company-activity {
+    display: flex;
+    align-items: start;
+    gap: 12px;
+    padding: 16px 0;
+    break-inside: avoid;
+}
+.company-activity > svg {
+    flex-shrink: 0;
+    color: #b55620;
+    margin-top: 4px;
+}
+.company-activity blockquote,
+.company-evidence blockquote {
+    padding: 12px;
+    margin: 10px 0;
+    background: #f5f7fb;
+    border-inline-start: 2px solid #ccd7e7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+.company-activity code {
+    font-size: 11px;
+    color: #60728d;
+    overflow-wrap: anywhere;
+}
+.company-report-section ul {
+    list-style: disc;
+    padding-inline-start: 22px;
+    line-height: 1.9;
+}
+.company-table-scroll {
+    overflow: auto;
+}
+.company-report table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.company-report th,
+.company-report td {
+    padding: 12px;
+    text-align: start;
+    border-bottom: 1px solid #e9edf3;
+    white-space: nowrap;
+}
+.company-report th {
+    color: #60728d;
+    background: #f5f7fb;
+}
+.company-evidence {
+    margin: 10px 0;
+    border-bottom: 1px solid #e9edf3;
+    padding: 12px 0;
+}
+.company-evidence summary {
+    cursor: pointer;
+    font-size: 14px;
+}
+.company-evidence > div {
+    padding: 12px 0;
+}
+.employee-attendance {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-content: flex-end;
+    color: #526982;
+    margin-bottom: 12px;
+    font-size: 13px;
+}
+.employee-attendance button {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid #dbe2ed;
+    background: #fff;
+    border-radius: 9px;
+    color: #1b304c;
+}
+.employee-attendance button:focus-visible {
+    outline: 2px solid #ec8c43;
+    outline-offset: 3px;
+}
+.employee-attendance button:disabled {
+    opacity: 0.5;
+}
+@media (max-width: 650px) {
+    .company-topbar {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 16px;
+    }
+    .company-topbar nav {
+        gap: 4px;
+    }
+    .company-topbar nav a {
+        font-size: 12px;
+        padding: 8px;
+    }
+    .company-body {
+        padding: 24px 16px 48px;
+        gap: 18px;
+    }
+    .company-page-title {
+        font-size: 24px;
+    }
+    .company-panel,
+    .company-report {
+        padding: 18px;
+    }
+    .company-attendance-list {
+        padding: 0;
+    }
+    .company-person {
+        padding: 18px;
+    }
+    .company-person-heading {
+        align-items: flex-start;
+    }
+    .company-session {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    .company-session > span:first-child {
+        grid-column: 1/-1;
+    }
+    .company-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .company-actions label {
+        flex: 1;
+        min-width: 140px;
+    }
+    .company-report-header h2 {
+        font-size: 24px;
+    }
+}
+@media print {
+    @page {
+        size: A4;
+        margin: 16mm;
+    }
+    .company-workspace,
+    .company-body {
+        background: #fff !important;
+        color: #15253d !important;
+        min-height: 0;
+        padding: 0;
+        max-width: none;
+        display: block;
+    }
+    .company-page-title {
+        display: none;
+    }
+    .company-report {
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+    }
+    .company-topbar,
+    .company-actions {
+        display: none !important;
+    }
+    .company-metrics {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        print-color-adjust: exact;
+    }
+    .company-metrics > div {
+        border: 1px solid #dde4ee;
+    }
+    .company-report-section {
+        break-inside: auto;
+    }
+    .company-report h3,
+    .company-report-header {
+        break-after: avoid;
+    }
+    .company-report tr,
+    .company-activity {
+        break-inside: avoid;
+    }
+    .company-table-scroll {
+        overflow: visible;
+    }
+    .company-report table {
+        font-size: 11px;
+    }
+    .company-report td,
+    .company-report th {
+        padding: 8px;
+    }
+    .company-evidence:not([open]) {
+        display: none;
+    }
+    .company-report blockquote {
+        print-color-adjust: exact;
+    }
+    .company-caption {
+        color: #40526d !important;
+    }
+}
+
+.company-workspace,
+.company-dialog {
+    color-scheme: light;
+    --background: #fff;
+    --foreground: #192a43;
+    --primary: #17283e;
+    --primary-foreground: #fff;
+    --muted-foreground: #52647a;
+    --input: #d8e0eb;
+    --border: #d8e0eb;
+    --accent: #eef3f9;
+    --accent-foreground: #17283e;
+    --ring: #e77d32;
+}
+.company-workspace.manager-surface {
+    margin: 0;
+    max-width: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+}
+.company-dialog button[data-slot='button'] {
+    min-height: 44px;
+}

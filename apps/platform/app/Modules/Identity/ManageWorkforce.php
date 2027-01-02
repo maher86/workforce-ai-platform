@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class ManageWorkforce
 {
@@ -34,11 +35,11 @@ class ManageWorkforce
         });
     }
 
-    public function addEmployee(User $actor, int $tenantId, string $name): Membership
+    public function addEmployee(User $actor, int $tenantId, string $name, ?string $phone = null): Membership
     {
         $this->access->manageTeam($actor, $tenantId);
 
-        return DB::transaction(function () use ($actor, $tenantId, $name) {
+        return DB::transaction(function () use ($actor, $tenantId, $name, $phone) {
             $user = new User;
             $user->forceFill([
                 'name' => $name,
@@ -49,6 +50,7 @@ class ManageWorkforce
             ])->save();
 
             $member = Membership::query()->create(['tenant_id' => $tenantId, 'user_id' => $user->id, 'role' => 'employee', 'display_name' => $name]);
+            app(EmployeePhone::class)->assign($member, $phone);
             Audit::record($tenantId, $actor->id, 'employee.created', 'membership', $member->id);
 
             return $member;
@@ -117,15 +119,20 @@ class ManageWorkforce
         });
         // Never send a password or borrow employee QR credentials. Standard reset and
         // verified-email middleware protect this separate administrator account.
-        if ($user->hasVerifiedEmail()) {
-            $user->notify(new CompanyAdministratorAccess(Tenant::query()->findOrFail($tenantId)->name));
-        } else {
-            $status = Password::sendResetLink(['email' => $email], function (User $recipient, string $token) use ($tenantId) {
-                $recipient->notify(new CompanyAdministratorAccess(Tenant::query()->findOrFail($tenantId)->name, $token));
-            });
-            if ($status !== Password::RESET_LINK_SENT) {
-                throw ValidationException::withMessages(['email' => __($status)]);
+        try {
+            if ($user->hasVerifiedEmail()) {
+                $user->notify(new CompanyAdministratorAccess(Tenant::query()->findOrFail($tenantId)->name));
+            } else {
+                $status = Password::sendResetLink(['email' => $email], function (User $recipient, string $token) use ($tenantId) {
+                    $recipient->notify(new CompanyAdministratorAccess(Tenant::query()->findOrFail($tenantId)->name, $token));
+                });
+                if ($status !== Password::RESET_LINK_SENT) {
+                    throw ValidationException::withMessages(['email' => __($status)]);
+                }
             }
+        } catch (TransportExceptionInterface) {
+            // Provisioning is committed; let the owner safely retry delivery, never imply email was sent.
+            throw ValidationException::withMessages(['email' => 'أُضيف حساب المدير، لكن تعذر إرسال البريد. تحقق من إعداد البريد ثم أعد إرسال الدعوة من النموذج نفسه.']);
         }
     }
 

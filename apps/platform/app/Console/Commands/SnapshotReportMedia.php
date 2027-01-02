@@ -50,7 +50,7 @@ class SnapshotReportMedia extends Command
                 if (($metadata['reference'] ?? null) !== $reference || $metadata['bytes'] !== $restoredBytes || ! hash_equals($metadata['sha256'], $restoredHash)) {
                     throw new RuntimeException('backup_integrity_failed');
                 }
-                if ($type === 'media' && ((int) $row->getAttribute('bytes') !== $metadata['bytes'] || ! hash_equals((string) $row->getAttribute('sha256'), $metadata['sha256']))) {
+                if (in_array($type, ['media', 'summary'], true) && ((int) $row->getAttribute('bytes') !== $metadata['bytes'] || ! hash_equals((string) $row->getAttribute('sha256'), $metadata['sha256']))) {
                     throw new RuntimeException('backup_evidence_mismatch');
                 }
                 $store->publish($file, $reference, $metadata['bytes'], $metadata['sha256']);
@@ -63,7 +63,7 @@ class SnapshotReportMedia extends Command
                     if ($sourceBytes === false || $sourceHash === false) {
                         throw new RuntimeException('backup_integrity_failed');
                     }
-                    if (($type === 'media' && (! hash_equals((string) $row->getAttribute('sha256'), $sourceHash) || (int) $row->getAttribute('bytes') !== $sourceBytes)) || ($type === 'asset' && (int) $row->getAttribute('bytes') !== $sourceBytes)) {
+                    if ((in_array($type, ['media', 'summary'], true) && (! hash_equals((string) $row->getAttribute('sha256'), $sourceHash) || (int) $row->getAttribute('bytes') !== $sourceBytes)) || ($type === 'asset' && (int) $row->getAttribute('bytes') !== $sourceBytes)) {
                         throw new RuntimeException('backup_evidence_mismatch');
                     }
                     if (! copy($local, $file)) {

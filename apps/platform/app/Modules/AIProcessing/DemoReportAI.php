@@ -7,6 +7,7 @@ class DemoReportAI implements ReportAI
     public function run(string $stage, array $context): StageResult
     {
         $payload = match ($stage) {
+            'period_summary' => ['activities' => [], 'uncertainties' => ['Demonstration provider: no AI summary was generated. Review the original reports.']],
             'transcript' => ['text' => '[Demo: audio not transcribed.]', 'language' => 'und'],
             'video_transcript' => ['text' => '', 'language' => 'und'],
             'video_items' => ['items' => [], 'uncertainties' => ['Demonstration provider; video frames and parts were not analyzed.']],
