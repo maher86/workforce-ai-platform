@@ -21,6 +21,7 @@ void createInertiaApp({
             case name === 'demo/tracking':
             case name.startsWith('workforce/'):
             case name.startsWith('platform/'):
+            case name.startsWith('company/'):
             case name.startsWith('reports/'):
             case name.startsWith('insights/'):
             case name.startsWith('manager/'):

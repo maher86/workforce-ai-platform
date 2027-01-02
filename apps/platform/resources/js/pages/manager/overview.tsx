@@ -255,6 +255,20 @@ export default function Overview({
                     aria-label={t('لوحة المدير')}
                 >
                     <ManagerLanguageSwitch className="border-white/30 text-white" />
+                    <Link
+                        href={`/tenants/${tenant.id}/attendance`}
+                        className="rounded-xl border border-white/30 px-4 py-3"
+                    >
+                        {t('الحضور والدوام')}
+                    </Link>
+                    {selectedEmployee && (
+                        <Link
+                            href={`/tenants/${tenant.id}/employees/${selectedEmployee}/summaries`}
+                            className="rounded-xl border border-white/30 px-4 py-3"
+                        >
+                            {t('ملخصات الموظف')}
+                        </Link>
+                    )}
 
                     {profile && (
                         <Link

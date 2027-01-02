@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\AIProcessing\GeneratePeriodSummary;
 use App\Modules\AIProcessing\ProcessReport;
 use App\Modules\AIProcessing\ReportAI;
 use App\Modules\AIProcessing\ReportPipeline;
@@ -18,8 +19,10 @@ use App\Modules\Media\PrepareReportVideo;
 use App\Modules\Media\PythonTrackingAnalyzer;
 use App\Modules\Media\VideoTrackingRun;
 use App\Modules\Reporting\ChangeEmployeeReport;
+use App\Modules\Reporting\PeriodSummary;
 use App\Modules\Reporting\PurgeReport;
 use App\Modules\Reporting\Report;
+use App\Modules\Reporting\ReportActivity;
 use App\Modules\Reporting\ReportMedia;
 use App\Modules\Reporting\ReportOutput;
 use App\Modules\Reporting\ReportStorage;
@@ -31,6 +34,7 @@ use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -377,5 +381,34 @@ class PrivateS3MediaTest extends TestCase
         $report = app(SubmitReport::class)->execute($employee, $tenant->id, (string) Str::uuid(), 'Synthetic text only evidence', [])->fresh();
         (new ProcessReport($tenant->id, $report->id))->handle(app(ReportPipeline::class), app(ReportAI::class));
         $this->assertTrue(ReportOutput::query()->where('tenant_id', $tenant->id)->where('report_id', $report->id)->where('stage', 'translation')->exists());
+    }
+
+    public function test_saved_period_json_is_private_integrity_checked_and_included_in_backup_restore(): void
+    {
+        [$owner, $tenant, $member] = $this->workforce();
+        $this->actingAs($owner)->post('/tenants/'.$tenant->id.'/employees/'.$member->id.'/summaries', ['period' => 'day', 'date' => now(ReportActivity::ZONE)->toDateString()])->assertRedirect();
+        $summary = PeriodSummary::query()->sole();
+        $ai = \Mockery::mock(ReportAI::class);
+        $ai->shouldNotReceive('run'); // Empty evidence is handled deterministically, not billed.
+        (new GeneratePeriodSummary($tenant->id, $summary->id))->handle($ai, app(MediaStore::class));
+        $summary->refresh();
+        $this->assertSame('ready', $summary->status);
+        $this->assertStringStartsWith('s3:', $summary->storage_path);
+        app(MediaStore::class)->verify($summary->storage_path, $summary->bytes, $summary->sha256);
+        [, $objectKey] = app(MediaStore::class)->resolve($summary->storage_path);
+        $anonymous = Http::get(config('filesystems.disks.reports_s3.endpoint').'/'.config('filesystems.disks.reports_s3.bucket').'/'.$objectKey);
+        $this->assertSame(403, $anonymous->status());
+        $this->get('/tenants/'.$tenant->id.'/summaries/'.$summary->id)->assertOk();
+        $directory = storage_path('app/private/backup-media.'.Str::uuid());
+        mkdir($directory, 0700, true);
+        try {
+            $this->artisan('reports:media-snapshot', ['directory' => $directory])->assertExitCode(0);
+            $this->assertFileExists($directory.'/complete');
+            app(MediaStore::class)->delete($summary->storage_path);
+            $this->artisan('reports:media-snapshot', ['directory' => $directory, '--restore' => true])->assertExitCode(0);
+            app(MediaStore::class)->verify($summary->storage_path, $summary->bytes, $summary->sha256);
+        } finally {
+            File::deleteDirectory($directory);
+        }
     }
 }

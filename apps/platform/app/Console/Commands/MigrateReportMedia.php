@@ -28,7 +28,7 @@ class MigrateReportMedia extends Command
         $count = 0;
         foreach (MediaInventory::rows($tenant) as [$type, $row]) {
             $column = MediaInventory::column($type);
-            $lock = $type === 'profile' ? Cache::lock('media-profile:'.$tenant.':'.$row->getKey(), 120) : ReportLocks::make($tenant, (int) $row->getAttribute('report_id'));
+            $lock = in_array($type, ['profile', 'summary'], true) ? Cache::lock('media-'.$type.':'.$tenant.':'.$row->getKey(), 120) : ReportLocks::make($tenant, (int) $row->getAttribute('report_id'));
             $lock->block(5, function () use ($store, $tenant, $type, $row, $column, &$count): void {
                 // DB row locks also serialize profile replacements. ReportLocks serialize source jobs/edits.
                 DB::transaction(function () use ($store, $tenant, $type, $row, $column, &$count): void {
@@ -67,7 +67,7 @@ class MigrateReportMedia extends Command
                     if ($bytes === false || $hash === false) {
                         throw new RuntimeException('migration_source_unavailable');
                     }
-                    if (($type === 'media' && (! hash_equals((string) $current->getAttribute('sha256'), $hash) || (int) $current->getAttribute('bytes') !== $bytes)) || ($type === 'asset' && (int) $current->getAttribute('bytes') !== $bytes)) {
+                    if ((in_array($type, ['media', 'summary'], true) && (! hash_equals((string) $current->getAttribute('sha256'), $hash) || (int) $current->getAttribute('bytes') !== $bytes)) || ($type === 'asset' && (int) $current->getAttribute('bytes') !== $bytes)) {
                         throw new RuntimeException('migration_evidence_mismatch');
                     }
                     if ($move && ($path !== $move->local_path || $hash !== $move->sha256)) {

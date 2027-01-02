@@ -154,6 +154,14 @@ export default function Team({
                 >
                     {selectedTenant && (
                         <Link
+                            href={`/tenants/${selectedTenant}/attendance`}
+                            className="flex items-center gap-2 rounded-xl border border-white/30 px-4 py-3"
+                        >
+                            {t('الحضور والدوام')}
+                        </Link>
+                    )}
+                    {selectedTenant && (
+                        <Link
                             href={`/tenants/${selectedTenant}/reports`}
                             className="flex items-center gap-2 rounded-xl border border-white/30 px-4 py-3"
                         >
@@ -439,6 +447,13 @@ export default function Team({
                                     </Link>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
+                                    <Link
+                                        href={`/tenants/${selectedTenant}/employees/${person.id}/summaries`}
+                                        className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm"
+                                    >
+                                        <FileText size={17} />
+                                        {t('ملخصات الموظف')}
+                                    </Link>
                                     <Button
                                         variant="outline"
                                         disabled={busy}
@@ -667,9 +682,9 @@ export default function Team({
                                             role="alert"
                                             className="text-red-700 sm:col-span-2"
                                         >
-                                            {Object.values(manager.errors).join(
-                                                ' ',
-                                            )}
+                                            {Object.values(manager.errors)
+                                                .map((error) => t(error))
+                                                .join(' ')}
                                         </p>
                                     )}
                                 </form>
