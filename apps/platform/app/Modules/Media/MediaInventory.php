@@ -3,6 +3,7 @@
 namespace App\Modules\Media;
 
 use App\Modules\Identity\Membership;
+use App\Modules\Reporting\PeriodSummary;
 use App\Modules\Reporting\ReportMedia;
 use App\Modules\Reporting\ReportVideoAsset;
 use Illuminate\Database\Eloquent\Model;
@@ -10,11 +11,13 @@ use Illuminate\Database\Eloquent\Model;
 final class MediaInventory
 {
     /** Includes withdrawn reports, retired sources, derivatives and profile photos. */
-    public const TYPES = ['media' => ReportMedia::class, 'asset' => ReportVideoAsset::class, 'profile' => Membership::class];
+    public const TYPES = ['media' => ReportMedia::class, 'asset' => ReportVideoAsset::class, 'profile' => Membership::class, 'summary' => PeriodSummary::class];
 
     public static function column(string $type): string
     {
-        return $type === 'profile' ? 'profile_photo_path' : 'path';
+        return match ($type) {
+            'profile' => 'profile_photo_path', 'summary' => 'storage_path', default => 'path'
+        };
     }
 
     /** @return iterable<array{string, Model}> */

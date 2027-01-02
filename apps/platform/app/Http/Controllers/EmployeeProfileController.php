@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\MediaResponse;
 use App\Modules\Identity\EmployeeContext;
+use App\Modules\Identity\EmployeePhone;
 use App\Modules\Identity\TenantAccess;
 use App\Modules\Identity\UpdateEmployeeProfile;
 use App\Modules\Media\MediaInput;
@@ -27,6 +28,8 @@ class EmployeeProfileController extends Controller
 
     public function managerUpdate(Request $request, int $tenant, int $membership, UpdateEmployeeProfile $profile): RedirectResponse
     {
+        $request->validate(['phone' => 'nullable|string|max:60']);
+        $request->merge(['phone' => EmployeePhone::normalize($request->input('phone'))]);
         $data = $request->validate(['name' => 'required|string|max:120', 'phone' => ['nullable', 'regex:/^\+[1-9][0-9]{6,14}$/'], 'photo' => 'nullable|file|max:4096']);
         $photo = $request->file('photo');
         $profile->execute($request->user(), $tenant, $membership, ['name' => $data['name'], 'phone' => $data['phone'] ?? null], $photo instanceof UploadedFile ? new MediaInput($photo->getPathname(), 'image') : null);

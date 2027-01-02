@@ -6,6 +6,7 @@ use App\Modules\Identity\EmployeeActivation;
 use App\Modules\Identity\EmployeeContext;
 use App\Modules\Identity\EmployeeDevice;
 use App\Modules\Identity\Tenant;
+use App\Modules\Reporting\Attendance;
 use App\Modules\Reporting\Report;
 use App\Modules\Reporting\ReportActivity;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +61,7 @@ class EmployeeAccessController extends Controller
             'profileSaved' => $request->session()->pull('profile_saved', false),
             'reports' => fn () => Report::query()->where('tenant_id', $member->tenant_id)->where('membership_id', $member->id)->latest('id')->limit(12)->get(['id', 'status', 'review_status', 'created_at', 'source_version']),
             'aiMode' => config('workforce.ai_provider'),
+            'attendance' => fn () => app(Attendance::class)->state($member),
             'days' => fn () => app(ReportActivity::class)->days(Report::query()->where('tenant_id', $member->tenant_id)->where('membership_id', $member->id)),
         ]);
     }

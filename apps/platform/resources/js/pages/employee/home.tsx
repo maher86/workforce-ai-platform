@@ -9,6 +9,8 @@ import {
     X,
 } from 'lucide-react';
 import EmployeeProfilePhoto from '@/components/employee-profile-photo';
+import EmployeeAttendance from '@/components/employee-attendance';
+import type { EmployeeAttendanceState } from '@/components/employee-attendance';
 import EmployeeActivity from '@/components/employee-activity';
 import type { DayPages } from '@/components/report-day-accordion';
 import { EmployeeGuidance } from '@/components/employee-guidance';
@@ -27,6 +29,7 @@ export default function EmployeeHome({
     profilePhotoUrl,
     days,
     aiMode,
+    attendance,
 }: {
     employeeName: string;
     tenantName: string;
@@ -34,6 +37,7 @@ export default function EmployeeHome({
     profilePhotoUrl: string | null;
     days: DayPages;
     aiMode: string;
+    attendance: EmployeeAttendanceState;
 }) {
     const { t, locale, direction } = useUiLocale();
     const [settings, setSettings] = useState(false);
@@ -92,6 +96,7 @@ export default function EmployeeHome({
                 )}
             </header>
             <div className="employee-content">
+                <EmployeeAttendance state={attendance} />
                 <ReportComposer
                     settings={{
                         open: settings,

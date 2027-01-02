@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Modules\Identity\EmployeeActivation;
 use App\Modules\Identity\EmployeeDevice;
+use App\Modules\Identity\EmployeePhone;
 use App\Modules\Identity\ManageWorkforce;
 use App\Modules\Identity\Membership;
 use App\Modules\Identity\Tenant;
@@ -93,9 +94,10 @@ class WorkforceController extends Controller
 
     public function addEmployee(Request $request, int $tenant, ManageWorkforce $workforce, EmployeeActivation $activation, UpdateEmployeeProfile $profile): RedirectResponse
     {
+        $request->validate(['phone' => 'nullable|string|max:60']);
+        $request->merge(['phone' => EmployeePhone::normalize($request->input('phone'))]);
         $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'phone' => ['nullable', 'regex:/^\+[1-9][0-9]{6,14}$/'], 'device_mode' => 'sometimes|in:android,browser']);
-        $employee = $workforce->addEmployee($request->user(), $tenant, $data['name']);
-        $profile->execute($request->user(), $tenant, $employee->id, ['phone' => $data['phone'] ?? null]);
+        $employee = $workforce->addEmployee($request->user(), $tenant, $data['name'], $data['phone'] ?? null);
         $token = $activation->issue($request->user(), $tenant, $employee->id, $data['device_mode'] ?? 'browser');
 
         return $this->showActivation($tenant, $data['name'], $token, $data['device_mode'] ?? 'browser');
@@ -153,6 +155,8 @@ class WorkforceController extends Controller
 
     public function addManager(Request $request, int $tenant, ManageWorkforce $workforce): RedirectResponse
     {
+        $request->validate(['email' => 'required|string|max:260']);
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $data = $request->validate(['name' => 'nullable|string|max:120', 'email' => 'required|email|max:254', 'password' => 'required|current_password']);
         $workforce->addManager($request->user(), $tenant, $data['email'], $data['name'] ?? null);
 

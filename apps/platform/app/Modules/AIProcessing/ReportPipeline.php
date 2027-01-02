@@ -11,11 +11,16 @@ use RuntimeException;
 
 class ReportPipeline
 {
-    /** @return array<string, string> */
-    public function sources(Report $report): array
+    /** @param iterable<ReportOutput>|null $outputs
+     * @return array<string, string>
+     */
+    public function sources(Report $report, ?iterable $outputs = null): array
     {
         $sources = $report->source_text !== null ? ['text' => $report->source_text] : [];
-        foreach (ReportOutput::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->where('stage', 'like', 'transcript:%')->get() as $output) {
+        foreach ($outputs ?? ReportOutput::query()->where('tenant_id', $report->tenant_id)->where('report_id', $report->id)->where('stage', 'like', 'transcript:%')->get() as $output) {
+            if ($output->tenant_id !== $report->tenant_id || $output->report_id !== $report->id || ! str_starts_with($output->stage, 'transcript:')) {
+                continue;
+            }
             $text = (string) $output->payload['text'];
             if ($text !== '') {
                 $reference = str_starts_with($output->stage, 'transcript:video:') ? str_replace('transcript:video:', 'video_audio:', $output->stage) : str_replace('transcript:', 'audio:', $output->stage);
