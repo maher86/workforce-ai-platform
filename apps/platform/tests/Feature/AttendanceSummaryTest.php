@@ -25,6 +25,7 @@ use App\Modules\Reporting\SummarySnapshot;
 use App\Notifications\CompanyAdministratorAccess;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -322,7 +323,26 @@ class AttendanceSummaryTest extends TestCase
         $this->assertNull($summary->fresh()->storage_path);
         $tenant->update(['storage_limit_mb' => 1]);
         $job->handle($ai, app(MediaStore::class));
-        $this->assertSame('ready',$summary->fresh()->status);
-        $this->assertSame((int) $summary->fresh()->bytes,ReportStorage::bytes($tenant->id));
+        $this->assertSame('ready', $summary->fresh()->status);
+        $this->assertSame((int) $summary->fresh()->bytes, ReportStorage::bytes($tenant->id));
+    }
+
+    public function test_busy_summary_lock_defers_the_request_without_calling_ai_or_losing_the_pending_version(): void
+    {
+        [$owner, $tenant, $employee] = $this->company();
+        $this->actingAs($owner)->post('/tenants/'.$tenant->id.'/employees/'.$employee->id.'/summaries', ['period' => 'day', 'date' => now(ReportActivity::ZONE)->toDateString()]);
+        $summary = PeriodSummary::query()->sole();
+        $lock = Cache::store('redis')->getStore()->lock('workforce:testing:summary:'.$tenant->id.':'.$summary->id, 120);
+        $this->assertTrue($lock->get());
+        $ai = \Mockery::mock(ReportAI::class);
+        $ai->shouldNotReceive('run');
+        try {
+            (new GeneratePeriodSummary($tenant->id, $summary->id))->handle($ai, app(MediaStore::class));
+            Queue::assertPushed(GeneratePeriodSummary::class, fn ($job) => $job->summaryId === $summary->id && $job->lockWait === 1 && $job->delay === 15);
+            $this->assertSame('pending', $summary->fresh()->status);
+            $this->assertSame(0, $summary->fresh()->generation_attempts);
+        } finally {
+            $lock->release();
+        }
     }
 }
