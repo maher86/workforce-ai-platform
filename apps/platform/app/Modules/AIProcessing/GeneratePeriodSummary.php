@@ -27,6 +27,8 @@ class GeneratePeriodSummary implements ShouldQueue
 
     public int $timeout = 90;
 
+    public int $lockWait = 0;
+
     public function __construct(public int $tenantId, public int $summaryId, public int $generation = 1) {}
 
     public function handle(ReportAI $ai, MediaStore $store): void
@@ -37,6 +39,13 @@ class GeneratePeriodSummary implements ShouldQueue
         }
         $lock = $cache->getStore()->lock('workforce:'.app()->environment().':summary:'.$this->tenantId.':'.$this->summaryId, 120);
         if (! $lock->get()) {
+            // A timed-out worker's lock may outlive it. Do not lose an explicit retry while waiting.
+            if ($this->lockWait < 12) {
+                $next = new self($this->tenantId, $this->summaryId, $this->generation);
+                $next->lockWait = $this->lockWait + 1;
+                dispatch($next)->delay(15);
+            }
+
             return;
         }
         $file = null;
